@@ -869,8 +869,57 @@ require the old unit to serve only the retired dataset. Inspect remaining volume
 pvesm list <old-zfs-storage>
 ```
 
-Require an empty storage listing, then preview the recursive destruction before removing
-the storage definition:
+Require an empty storage listing. Inspect the mounted dataset separately because backups,
+ISOs, templates, scripts and other retained files can exist outside the Proxmox volume list.
+Check the mount tree first. Account for any other filesystem mounted under the old dataset
+before inventorying the dataset itself.
+
+```sh
+(
+  set -e
+  old_dataset='<old-dataset>'
+  old_mount=$(zfs get -H -o value mountpoint "$old_dataset")
+  test "$old_mount" != /
+  test "$(findmnt -n -o SOURCE --mountpoint "$old_mount")" = "$old_dataset"
+  findmnt --submounts --mountpoint "$old_mount"
+  find "$old_mount" -xdev -mindepth 1 -print
+)
+```
+
+Review the inventory, including hidden paths. To retain files, use an unused absolute
+`<retained-directory>` on a verified encrypted dataset under `<pool>/secure`. Keep the source
+quiesced, copy the data and require an empty checksum-based comparison:
+
+```sh
+(
+  set -e
+  old_dataset='<old-dataset>'
+  old_mount=$(zfs get -H -o value mountpoint "$old_dataset")
+  retained='<retained-directory>'
+  test "$old_mount" != /
+  test "$(findmnt -n -o SOURCE --mountpoint "$old_mount")" = "$old_dataset"
+  test "$(realpath -m "$retained")" = "$retained"
+  case "$retained/" in "$old_mount/"*) exit 1 ;; esac
+  test ! -e "$retained"
+  destination=$(findmnt -n -o SOURCE --target "$(dirname "$retained")")
+  test "$(zfs get -H -o value encryptionroot "$destination")" = '<pool>/secure'
+  mkdir -m 0700 "$retained"
+  rsync -aHAXx --exclude='/.zfs/' "$old_mount/" "$retained/"
+  changes=$(rsync -aHAXxnci --exclude='/.zfs/' "$old_mount/" "$retained/")
+  test -z "$changes"
+)
+```
+
+Record where the retained files were copied and verify access there. Review the `dir` storage
+definitions in `/etc/pve/storage.cfg` for paths under the old mount, including custom content
+directories and mountpoint checks. Keep workloads and jobs that use each affected storage
+stopped. Record its existing settings, remove its Proxmox storage definition, then re-add it
+with the same ID and the corresponding encrypted path. Preserve its content types, custom
+content directories and node restrictions. Point any mountpoint check at the actual encrypted
+dataset mount. Confirm the storage is active with `pvesm status --storage <dir-storage>` and
+the retained content is listed by `pvesm list <dir-storage>`. If re-registration fails, restore
+the recorded definition and keep the old dataset. Update any other references to the original
+paths and resolve every unaccounted item before previewing recursive destruction:
 
 ```sh
 zfs destroy -nvr <old-dataset>
@@ -884,12 +933,16 @@ retirement until accounted for. Require a successful dry run; it deletes nothing
 the dry run confirms no required data would be removed, then retire its storage and key.
 
 ```sh
-pvesm remove <old-zfs-storage>
-zfs destroy -r <old-dataset>
-systemctl disable <old-loadkey-unit>
-shred -u <old-zfs-key>
-zfs set -u mountpoint=none <pool>
-zfs get -H mountpoint,mounted <pool> <pool>/secure; mountpoint /<pool>/secure
+(
+  set -e
+  pvesm remove <old-zfs-storage>
+  zfs destroy -r <old-dataset>
+  systemctl disable <old-loadkey-unit>
+  shred -u <old-zfs-key>
+  zfs set -u mountpoint=none <pool>
+  zfs get -H mountpoint,mounted <pool> <pool>/secure
+  mountpoint /<pool>/secure
+)
 ```
 
 Keep `-u`: changing the mountpoint without it attempts to unmount the busy pool root.
@@ -991,23 +1044,30 @@ mkdir -p <staging>
 
 Keyrings and JSON contain secrets; keep them out of terminal output and shared logs. Keep
 the old copies until the refusal checks succeed, then remove both temporary directories below.
+Stop at the first failed rotation or keyring update. Resolve that step before continuing.
 
 #### Monitor key
 
 Once, on the rotation node, save its old monitor keyring before rotating:
 
 ```sh
-cp /var/lib/ceph/mon/ceph-$(hostname)/keyring /root/cephx-compare/mon.old.keyring
-ceph auth rotate mon. --key_type aes256k -f json > /dev/null
-ceph auth get mon. > <staging>/mon.keyring
-ceph-authtool /etc/pve/priv/ceph.mon.keyring --import-keyring <staging>/mon.keyring
+(
+  set -e
+  cp /var/lib/ceph/mon/ceph-$(hostname)/keyring /root/cephx-compare/mon.old.keyring
+  ceph auth rotate mon. --key_type aes256k -f json > /dev/null
+  ceph auth get mon. > <staging>/mon.keyring
+  ceph-authtool /etc/pve/priv/ceph.mon.keyring --import-keyring <staging>/mon.keyring
+)
 ```
 
 Update the local keyring on **every monitor node before any restart**:
 
 ```sh
-ceph-authtool /var/lib/ceph/mon/ceph-$(hostname)/keyring --import-keyring <staging>/mon.keyring
-chown ceph:ceph /var/lib/ceph/mon/ceph-$(hostname)/keyring
+(
+  set -e
+  ceph-authtool /var/lib/ceph/mon/ceph-$(hostname)/keyring --import-keyring <staging>/mon.keyring
+  chown ceph:ceph /var/lib/ceph/mon/ceph-$(hostname)/keyring
+)
 ```
 
 Then process one monitor node at a time. Require the stop check to preserve quorum before
@@ -1042,19 +1102,25 @@ On the rotation node, replace `<entity>` with each existing `client.bootstrap-os
 entity; omit absent entities. Manager and MDS keys are rotated on their own nodes below.
 
 ```sh
-ceph auth get <entity> > /root/cephx-compare/<entity>.old.keyring
-ceph auth rotate <entity> --key_type aes256k -f json > /dev/null
-ceph auth get <entity> > <staging>/<entity>.keyring
+(
+  set -e
+  ceph auth get <entity> > /root/cephx-compare/<entity>.old.keyring
+  ceph auth rotate <entity> --key_type aes256k -f json > /dev/null
+  ceph auth get <entity> > <staging>/<entity>.keyring
+)
 ```
 
 If `client.crash` is present, update and probe its shared keyring once:
 
 ```sh
-ceph-authtool /etc/pve/ceph/ceph.client.crash.keyring --import-keyring <staging>/client.crash.keyring
-timeout 30 ceph -n client.crash -k /etc/pve/ceph/ceph.client.crash.keyring --connect-timeout 10 mon stat; echo "DEPLOYED client.crash exit status $?"
+(
+  set -e
+  ceph-authtool /etc/pve/ceph/ceph.client.crash.keyring --import-keyring <staging>/client.crash.keyring
+  timeout 30 ceph -n client.crash -k /etc/pve/ceph/ceph.client.crash.keyring --connect-timeout 10 mon stat
+)
 ```
 
-Require the monitor map and `DEPLOYED client.crash exit status 0`.
+Require the monitor map and exit status 0.
 On each node in turn, check health and standby availability before rotating any hosted key:
 
 ```sh
@@ -1067,16 +1133,21 @@ standby is missing. Save, stop, rotate, install and restart each hosted instance
 the loop derives its ID from its directory and skips absent roles:
 
 ```sh
-for d in /var/lib/ceph/mgr/ceph-* /var/lib/ceph/mds/ceph-*; do
-  [ -d "$d" ] || continue
-  t=$(basename "$(dirname "$d")"); i=${d##*/ceph-}
-  cp "$d/keyring" /root/cephx-compare/$t.$i.old.keyring
-  systemctl stop ceph-$t@$i
-  ceph auth rotate $t.$i --key_type aes256k -f json > /dev/null
-  ceph auth get $t.$i > <staging>/$t.$i.keyring
-  ceph-authtool "$d/keyring" --import-keyring <staging>/$t.$i.keyring; chown ceph:ceph "$d/keyring"
-  systemctl reset-failed ceph-$t@$i; systemctl restart ceph-$t@$i
-done
+(
+  set -e
+  for d in /var/lib/ceph/mgr/ceph-* /var/lib/ceph/mds/ceph-*; do
+    [ -d "$d" ] || continue
+    t=$(basename "$(dirname "$d")"); i=${d##*/ceph-}
+    cp "$d/keyring" /root/cephx-compare/$t.$i.old.keyring
+    systemctl stop ceph-$t@$i
+    ceph auth rotate $t.$i --key_type aes256k -f json > /dev/null
+    ceph auth get $t.$i > <staging>/$t.$i.keyring
+    ceph-authtool "$d/keyring" --import-keyring <staging>/$t.$i.keyring
+    chown ceph:ceph "$d/keyring"
+    systemctl reset-failed ceph-$t@$i
+    systemctl restart ceph-$t@$i
+  done
+)
 ```
 
 On this node, list every deployed bootstrap keyring, then update and probe each copy:
@@ -1089,12 +1160,15 @@ If no file exists, `ls` reports `No such file or directory` with status 2; there
 copy on this node. Otherwise, account for every listed file:
 
 ```sh
-for f in /var/lib/ceph/bootstrap-*/ceph.keyring; do
-  [ -f "$f" ] || continue
-  e=client.$(basename "$(dirname "$f")")
-  ceph-authtool "$f" --import-keyring <staging>/$e.keyring
-  timeout 30 ceph -n $e -k "$f" --connect-timeout 10 mon stat; echo "DEPLOYED $e exit status $?"
-done
+(
+  set -e
+  for f in /var/lib/ceph/bootstrap-*/ceph.keyring; do
+    [ -f "$f" ] || continue
+    e=client.$(basename "$(dirname "$f")")
+    ceph-authtool "$f" --import-keyring <staging>/$e.keyring
+    timeout 30 ceph -n $e -k "$f" --connect-timeout 10 mon stat
+  done
+)
 ```
 
 Require every deployed-key probe to return the monitor map with status 0. Proxmox nodes
@@ -1146,9 +1220,12 @@ Require the original value to be the default `true`. Disable automatic promotion
 the old key and create the pending key:
 
 ```sh
-ceph config set mon mon_auth_client_pending_key_auto_promote false
-cp /etc/pve/priv/ceph.client.admin.keyring /root/cephx-compare/admin.old.keyring
-ceph auth get-or-create-pending client.admin -f json > <staging>/admin-pending.json
+(
+  set -e
+  ceph config set mon mon_auth_client_pending_key_auto_promote false
+  cp /etc/pve/priv/ceph.client.admin.keyring /root/cephx-compare/admin.old.keyring
+  ceph auth get-or-create-pending client.admin -f json > <staging>/admin-pending.json
+)
 ```
 
 From `pending_key` in the protected JSON file, update all these copies without changing
