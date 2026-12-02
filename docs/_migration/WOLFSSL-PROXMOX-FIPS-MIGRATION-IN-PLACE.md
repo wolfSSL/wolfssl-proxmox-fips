@@ -1427,7 +1427,12 @@ on every node after re-keying. Require all intended daemons, quorum, clean PGs a
 Complete a serial reboot check using
 [Cluster maintenance](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster),
 including applicable OSD and monitor stop checks. Verify again before proceeding to another
-node. After guest volumes have moved, check installer `local-lvm`, if present, on **every node**:
+node. After a reboot, wait for any configured CephFS storage to report `active` in
+`pvesm status --storage <cephfs-storage>` and for its kernel mount to report `ms_mode=secure`
+in `findmnt -t ceph -o TARGET,OPTIONS` before checking the files there. Ceph can reach
+`HEALTH_OK` before the Proxmox mount is ready.
+
+After guest volumes have moved, check installer `local-lvm`, if present, on **every node**:
 
 ```sh
 pvesm list local-lvm
