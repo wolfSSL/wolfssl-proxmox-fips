@@ -80,6 +80,19 @@ a host failure domain in each pool's CRUSH rule, all PGs `active+clean`, and cur
 `aes256k` with no pending keys. Check the `mgr:` standbys and, with CephFS, at least one MDS
 standby in `ceph -s`.
 
+Before changing HA or storage, complete
+[Foundation, section 3](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#3-add-the-repository-and-preferences)
+on **every node**, including `ceph-tentacle` for Ceph or both preference packages for ZFS.
+Then simulate the installation on each node, replacing `<profile>` with `ceph`, `luks` or `zfs`:
+
+```sh
+apt -s install --allow-downgrades wolfssl-fips-pve-<profile>
+```
+
+Check sources, versions and removals against section 4. For any downgrade of a security-updated
+package, confirm the replacement includes the required fixes. Stop on a missing fix or
+unsatisfied dependency. Defer general upgrades until the node completes Foundation section 5.
+
 On one Ceph node, record the HA configuration and status before changing any resource:
 
 ```sh
@@ -106,20 +119,6 @@ Schedule downtime for reboots, container moves and TPM-state moves. LUKS and ZFS
 otherwise stay online. LUKS re-encryption can stall I/O. Separate procedures are required for
 dedicated Ceph DB/WAL devices, older clusters, dedicated storage users, external admin-key holders,
 unencrypted ZFS guest datasets, HA failover and replication jobs.
-
-Before section 2 or any data change, complete
-[Foundation, section 3](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#3-add-the-repository-and-preferences)
-on **every node**, including `ceph-tentacle` for Ceph or both preference packages for ZFS.
-Then simulate the installation on each node, replacing `<profile>` with `ceph`, `luks` or `zfs`:
-
-```sh
-apt -s install --allow-downgrades wolfssl-fips-pve-<profile>
-```
-
-Check sources, versions and removals against section 4. For any downgrade of a security-updated
-package, confirm the replacement includes the required fixes. A missing fix or unsatisfied APT
-dependency blocks storage changes. Defer general upgrades until the node completes Foundation
-section 5.
 
 After backups and the APT check, remove snapshots of volumes that must move (installer storage, old
 ZFS dataset and local Ceph evacuation volumes). Before section 4 or any move, require only `current`
@@ -319,15 +318,9 @@ lsblk -o NAME,SIZE,TYPE,FSTYPE <osd-disk> <osd-disk>
 ceph -s | head -20
 ```
 
-Require successful destruction, no remaining LUKS device, and empty OSD disks. After
-destruction, check PGs again and wait until **every PG is active** before installing packages:
-
-```sh
-for i in $(seq 1 60); do ceph pg stat | grep -qE "peering|activating|unknown" || break; sleep 5; done; ceph pg stat
-```
-
-The loop stops waiting after five minutes; do not continue while any PG remains inactive.
-Confirm that this node has no OSD left before disabling its stale activation units:
+Confirm the selected OSD disks are empty and their LUKS devices are gone. Repeat the PG check
+above after destruction and require **every PG active** before installing packages. Confirm that
+this node has no OSD left before disabling its stale activation units.
 
 ```sh
 ceph osd ls-tree $(hostname)
@@ -428,20 +421,16 @@ Review the actual transaction against section 1's simulation and security-fix ch
 and authentication rebuilds can appear under `Upgrading:`. Other rebuilds can appear under
 `Downgrading:`.
 
-Ready replaces `libgcrypt20` with `libgcrypt20-1.11.0-wolfssl` and downgrades `libnss3`. Licensed v5
-keeps Debian NSS and removes no packages. Stop on other removals. Both channels downgrade three
-backup-client packages. SSH packages should be current after profile installation. On Ceph,
-installation restarts the manager and may trigger failover. Monitors and MDS switch at reboot.
+The Ready transaction can replace `libgcrypt20` with `libgcrypt20-1.11.0-wolfssl` and select the
+wolfSSL NSS rebuild. Licensed v5 keeps Debian NSS. Stop on any package removal other than the
+Ready `libgcrypt20` replacement. On Ceph, installation restarts the manager and may trigger
+failover. Monitors and MDS switch at reboot.
 
-[Authorize and test an ECDSA or RSA admin key](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access),
-then follow Foundation in order.
-
-1. [Section 3: repository and preferences](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#3-add-the-repository-and-preferences).
-   Confirm section 1's channel, components and preferences.
-2. [Section 4: signing-key enrollment request](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key).
-3. [Section 5: package installation and SSH refresh](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#5-install-the-packages).
-   Select only the applicable `ceph`, `luks` or `zfs` profile. Install the backup clients and
-   SSH packages too. Refresh host-key records on workstations and on the node itself as directed.
+[Test admin SSH access](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access)
+and keep section 1's channel, components and preferences. Follow Foundation's
+[signing-key enrollment](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
+and [package installation and SSH refresh](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#5-install-the-packages).
+Select the applicable storage profile and complete the backup-client and SSH steps.
 
 For Ceph, require the monitor stop check to succeed before the conversion reboot:
 
@@ -454,15 +443,15 @@ Confirm the MOK promptly at the console, even with `mokutil --timeout -1`. For m
 use Foundation's stock-kernel recovery. Guest wrappers activate at reboot, full stop/start or
 migration to a rebooted converted node.
 
-Require Foundation's kernel, provider, SSH and management-login checks. On Ceph, verify corosync and
-the existing monitor, manager and MDS roles on the new packages. Use the following results during
-conversion.
+Require Foundation's kernel, provider, SSH and management-login checks. On Ceph, verify corosync
+and the existing monitor, manager and MDS roles on the new packages. Before storage conversion,
+allow only these findings for unfinished steps.
 
-| Backend | Expected result before storage conversion |
+| Backend | Temporary findings |
 | --- | --- |
-| Ceph | 0 FAIL. `WARN 21` ×1 for absent dm-crypt mappings and `WARN 25` ×2 for installer storage. Cluster verification rejects transitional messenger modes until section 8.1. |
-| LUKS | 6 FAIL. `FAIL 23` ×4 for XTS data/keyslots, unlock, mount and backup staging. `FAIL 25` ×2 for installer storage. |
-| ZFS | 5 FAIL. `FAIL 22` ×3 for pool-root mountpoint, old dataset overlay and unlock. `FAIL 25` ×2 for installer storage. |
+| Ceph | `WARN 21` for absent dm-crypt mappings and `WARN 25` for installer `local` or `local-lvm`. The cluster verifier rejects transitional messenger modes until section 8.1. |
+| LUKS | `FAIL 23` for existing XTS data or keyslots, pending packaged unlock and mount setup, or backup staging awaiting conversion. `FAIL 25` for installer `local` or `local-lvm`. |
+| ZFS | `FAIL 22` for the pool-root mountpoint, old dataset overlay or pending packaged unlock. `FAIL 25` for installer `local` or `local-lvm`. |
 
 For `WARN 11` or `WARN 13`, apply section 1's security-fix check and
 [held-update procedure](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#1-update-the-installed-packages).
@@ -471,8 +460,7 @@ cryptographic scope. For `pve-notify-worker.service`, confirm notification trans
 routing with wolfSSL before accepting the node. Resolve or account for other warnings at every
 verification.
 
-Resolve failures outside the table before continuing. An encryption-property check on an
-existing ZFS dataset cannot establish when its key was generated.
+Resolve all other failures before continuing. Section 10 requires **0 FAIL**.
 
 ## 5. Ceph: recreate this node's encrypted OSDs
 
@@ -668,29 +656,8 @@ pct move-volume <ctid> rootfs <luks-storage> --delete 1
 pct start <ctid>
 ```
 
-Check the final volume inventory and guest data, then inspect `local-lvm` if present:
-
-```sh
-pvesm list local-lvm
-```
-
-Only after it is empty, disable it:
-
-```sh
-pvesm set local-lvm --disable 1
-```
-
-Read `local`'s content list, then use `<local-content-without-backup>` for that list with
-`backup`, `images` and `rootdir` removed, retaining other types in use, including `snippets`
-and `import`:
-
-```sh
-pvesh get /storage/local
-pvesm set local --content <local-content-without-backup>
-pvesh get /storage/local
-```
-
-Require the retained types and no guest-disk or backup content.
+Check the final volume inventory and guest data, then
+[restrict installer storage](#restrict-installer-storage).
 
 Configure encrypted container-backup staging using [LUKS, section 4](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md#4-register-encrypted-proxmox-storage),
 starting at the staging instructions and substituting `<mountpoint>` for its example mount.
@@ -860,22 +827,8 @@ Keep `-u`: changing the mountpoint without it attempts to unmount the busy pool 
 Require `mountpoint=none` on the pool and the new encrypted mount to remain available; the
 pool-root change takes effect at the next boot.
 
-If `local-lvm` exists, inspect it first:
-
-```sh
-pvesm list local-lvm
-```
-
-Only after it contains no volumes, disable it:
-
-```sh
-pvesm set local-lvm --disable 1
-```
-
-Apply [section 6.4's `local` content-list edit and read-back](#64-move-remaining-guest-volumes-and-configure-backup-staging),
-retaining other types in use.
-
-Complete [Backup destination and staging configuration](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#2-protect-the-destination-and-temporary-files),
+[Restrict installer storage](#restrict-installer-storage) and complete
+[Backup destination and staging configuration](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#2-protect-the-destination-and-temporary-files),
 then continue with sections 9–10.
 
 ## 8. Finalize the converted Ceph cluster
@@ -886,12 +839,8 @@ refresh every client before committing the admin key. Both steps replace stock-e
 
 ### 8.1 Require secure-only connections
 
-Complete [Ceph, section 5](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#5-require-secure-connections-and-verify):
-check every kernel client for `ms_mode=secure`, set all six messenger modes to `secure`, disable
-msgr1, restart Ceph one node at a time, and remove monitor v1 endpoints. Require all intended
-monitors in quorum and clean PGs after each restart. Guest I/O stalls can last up to about 30
-seconds, mainly on the first node restarted; timing depends on the workload. Every
-monitor must advertise and listen on port 3300, with no listener on 6789.
+Follow [Ceph's secure-only transition and verification](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#5-require-secure-connections-and-verify).
+After each restart, require all monitors in quorum and clean PGs. Expect guest I/O stalls.
 
 ### 8.2 Replace the corosync key
 
@@ -1313,7 +1262,7 @@ Require an active packaged unlock unit, encrypted mount, active storage and gues
 AES-CBC-ESSIV-SHA256 for LUKS data and keyslots with PBKDF2, or the new encryption root for every
 ZFS volume.
 
-For Ceph, repeat [Ceph verification](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#5-require-secure-connections-and-verify)
+For Ceph, run the final [Ceph verification checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#5-require-secure-connections-and-verify)
 on every node after re-keying. Require all intended daemons, quorum, clean PGs and `HEALTH_OK`.
 Complete a serial reboot check using
 [Cluster maintenance](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster),
@@ -1323,22 +1272,9 @@ node. After a reboot, wait for any configured CephFS storage to report `active` 
 in `findmnt -t ceph -o TARGET,OPTIONS` before checking the files there. Ceph can reach
 `HEALTH_OK` before the Proxmox mount is ready.
 
-After guest volumes have moved, check installer `local-lvm`, if present, on **every node**:
-
-```sh
-pvesm list local-lvm
-```
-
-Require no volumes on any node, then disable it **once per cluster**:
-
-```sh
-pvesm set local-lvm --disable 1
-```
-
-Apply [section 6.4's `local` content-list edit](#64-move-remaining-guest-volumes-and-configure-backup-staging)
-once per cluster, preserving other types in use,
-and complete [Backup destination checks](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#2-protect-the-destination-and-temporary-files).
-Repeat Foundation verification on every node after these changes.
+For Ceph, [restrict installer storage](#restrict-installer-storage) and complete
+[Backup destination checks](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#2-protect-the-destination-and-temporary-files).
+Repeat Foundation verification on every Ceph node.
 
 Require **0 FAIL** and resolve warnings under section 4. Confirm only encrypted destinations accept
 guest disks and backups. Compare volumes and guest data with pre-conversion records, test fresh
@@ -1363,3 +1299,29 @@ predate conversion.
 LUKS header UUID, ZFS pool GUID and Ceph cluster identity persist. Freed blocks on formerly
 unencrypted storage can retain plaintext until media erasure. Boot key files stay on the
 unencrypted root filesystem. Protect off-node recovery copies and external backup destinations.
+
+### Restrict installer storage
+
+After guest moves, check every node where installer `local-lvm` is configured.
+
+```sh
+pvesm list local-lvm
+```
+
+Require an empty volume list on every applicable node before disabling it. Change the storage
+configuration once per cluster.
+
+```sh
+pvesm set local-lvm --disable 1
+```
+
+If installer `local` is configured, remove `backup`, `images` and `rootdir` from its existing
+content list. Set `<local-content-without-backup>` to the rest of that list.
+
+```sh
+pvesh get /storage/local
+pvesm set local --content <local-content-without-backup>
+pvesh get /storage/local
+```
+
+Confirm the remaining content types, then resume your conversion path.
