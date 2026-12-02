@@ -128,11 +128,13 @@ Then simulate the installation on each node, replacing `<profile>` with `ceph`, 
 apt -s install --allow-downgrades wolfssl-fips-pve-<profile>
 ```
 
-Require a satisfiable transaction and review it against section 4's channel summaries.
-An unsatisfiable-dependency report, such as `Depends: … but it is not going to be installed`
-with exit status 100, stops conversion before storage changes. Do not run a general upgrade
-until that node completes Foundation section 5, including while earlier cluster nodes are
-being converted.
+Require a satisfiable transaction and review the package sources, versions and removals
+against section 4. For each proposed downgrade of a security-updated package, confirm that
+the replacement includes the required security fixes. Stop before storage changes if a fix
+is missing or APT reports an unsatisfiable dependency, such as
+`Depends: … but it is not going to be installed` with exit status 100. Wait for a compatible
+rebuild. Do not run a general upgrade until that node completes Foundation section 5,
+including while earlier cluster nodes are being converted.
 
 After taking the backups and passing the dependency check, remove snapshots referencing
 volumes that must move: those on `local-lvm`, `local` or the old ZFS dataset, and local
@@ -477,14 +479,10 @@ keyslot ciphers can still be XTS; section 6 replaces them after the wolfSSL rebo
 
 ## 4. Install and activate the packages on this node
 
-Review the simulated and actual profile transaction. Counts depend on the starting packages;
-the compatible package set gives these summaries, with no upgrades:
-
-| Profile | Licensed v5: installing / downgrading / removing | FIPS Ready: installing / downgrading / removing |
-| --- | --- | --- |
-| Ceph | 25 / 40 / 0 | 26 / 41 / 1 |
-| LUKS | 13 / 19 / 0 | 16 / 20 / 1 |
-| ZFS | 15 / 16 / 0 | 18 / 17 / 1 |
+Review the simulated and actual profile transaction. Package counts depend on the installed
+versions. The compatible Proxmox authentication and support rebuilds can appear under
+`Upgrading:`; other wolfSSL rebuilds can appear under `Downgrading:`. Apply section 1's
+security-fix check before accepting the transaction.
 
 Ready replaces `libgcrypt20` with `libgcrypt20-1.11.0-wolfssl`; licensed v5 removes no package.
 Accept no other removal. Ready also downgrades `libnss3`; licensed v5 leaves the Debian package
@@ -523,17 +521,19 @@ the corosync checks must pass. Before storage work, the following findings can r
 
 | Backend | Findings resolved by the remaining procedure | Expected result (both channels) |
 | --- | --- | --- |
-| Ceph | `WARN 21`: no open dm-crypt mapping until OSD recreation; `WARN 25` ×2: installer storage. Cluster verification also rejects transitional messenger settings until section 8.1. | 0 FAIL; `WARN 21` ×1, `WARN 25` ×2, plus `WARN 13` lines |
-| LUKS | `FAIL 23` ×4: XTS data/keyslots, unlock unit, mount configuration and backup staging; `FAIL 25` ×2: installer storage. | 6 FAIL; only `WARN 13` warnings |
-| ZFS | `FAIL 22` ×3: pool-root mountpoint, old dataset overlay and unlock unit; `FAIL 25` ×2: installer storage. | 5 FAIL; only `WARN 13` warnings |
+| Ceph | `WARN 21`: no open dm-crypt mapping until OSD recreation; `WARN 25` ×2: installer storage. Cluster verification also rejects transitional messenger settings until section 8.1. | 0 FAIL; `WARN 21` ×1, `WARN 25` ×2, and any additional warnings below |
+| LUKS | `FAIL 23` ×4: XTS data/keyslots, unlock unit, mount configuration and backup staging; `FAIL 25` ×2: installer storage. | 6 FAIL and any additional warnings below |
+| ZFS | `FAIL 22` ×3: pool-root mountpoint, old dataset overlay and unlock unit; `FAIL 25` ×2: installer storage. | 5 FAIL and any additional warnings below |
 
-The number of `WARN 13` lines depends on the upstream Proxmox package versions available when
-verification runs. `WARN 13` reports updates held
-back until compatible support-package rebuilds are published and does not block acceptance.
-As [Node Configuration, section 1](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#1-update-the-installed-packages)
-requires, review held security updates, contact wolfSSL when a required fix awaits a rebuild,
-and keep the preferences in place. Resolve every other warning or confirm that its explanation
-matches the node's state. Apply this policy whenever verification is repeated.
+The verifier can report newer upstream packages under `WARN 11` and `WARN 13`. Apply the
+security-fix check in section 1 and follow
+[Node Configuration, section 1](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#1-update-the-installed-packages)
+for held updates. Contact wolfSSL when a required fix awaits a rebuild, and keep the
+preferences in place. `WARN 34` can identify a running service whose cryptographic scope
+still needs review. If it names `pve-notify-worker.service`, confirm the notification
+transports and their crypto routing with wolfSSL before accepting the node. Resolve
+other warnings or confirm that their explanations match the node's state. Apply this
+policy whenever verification is repeated.
 
 Resolve failures outside the table before continuing. An encryption-property check on an
 existing ZFS dataset cannot establish when its key was generated.
@@ -545,6 +545,10 @@ header inspection** steps in [Ceph, section 3](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH
 starting at the OSD-creation warning. Use only the emptied disks from section 3.1. Keep the
 existing cluster and daemon roles; skip that section's cluster initialization and daemon
 creation steps.
+
+Keep unfiltered `ceph-volume lvm list` output private. It can contain Ceph lockbox
+credentials. In shared verification records, include only the OSD IDs, block-device
+paths and the relevant LUKS cipher and KDF results.
 
 Require AES-256-CBC with ESSIV-SHA256 and PBKDF2-SHA256 in the new OSD headers, including
 keyslot metadata, within the documented iteration ceiling. Check placement and health:
@@ -1440,9 +1444,9 @@ once per cluster, preserving other types in use,
 and complete [Backup destination checks](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#2-protect-the-destination-and-temporary-files).
 Repeat Foundation verification on every node after these changes.
 
-On every path, require **0 FAIL** and apply section 4's warning policy: review `WARN 13`
-updates, and resolve other warnings or confirm their stated explanation applies. Only
-encrypted destinations may accept guest disks and backups. Compare the volume inventory and
+On every path, require **0 FAIL** and apply section 4's warning policy, including review
+of security updates and confirmation of cryptographic scope when reported. Only encrypted
+destinations may accept guest disks and backups. Compare the volume inventory and
 guest data with the pre-conversion records, and test fresh web/API login and SSH access.
 Complete a [backup and restore test](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#4-test-backup-and-restore)
 with retained keys. Verifier success alone does not establish key provenance, all volume
