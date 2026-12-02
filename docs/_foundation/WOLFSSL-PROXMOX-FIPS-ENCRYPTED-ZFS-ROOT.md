@@ -13,6 +13,9 @@ an approved operating environment or whole-system approval. BIOS, systemd-boot,
 existing production-root conversion, passphrase-derived root keys and active-root
 package removal or stock conversion are outside this profile.
 
+For an existing node with encrypted Ceph OSDs, see the
+[experimental boot-mirror migration](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
+
 Run commands as root on the Proxmox node unless labeled **management host**.
 Replace angle-bracket placeholders before running a block. Stop at a failed
 command and inspect the state; disk creation and copy phases are not replayable.
