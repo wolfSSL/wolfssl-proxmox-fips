@@ -8,7 +8,9 @@ OSDs. This is a replacement-disk procedure for FIPS Ready.
 completed cutover, original-mirror rollback and a second encrypted boot using a temporary boot
 disk. All six existing OSDs returned up and in, and files written from the guest survived each
 transition. Each replacement disk also booted the encrypted root independently under Secure Boot.
-Qualification on the release USB and physical hardware is pending.
+A second AWS walkthrough used the internal lab USB with its enrolled lab MOK for the offline copy
+and boot setup, then repeated cutover, rollback and each disk boot with the USB detached.
+Qualification of the final release-signed image on physical hardware is pending.
 
 ## 1. Record the node and cluster
 
