@@ -8,8 +8,11 @@ OSDs. This is a replacement-disk procedure for FIPS Ready.
 completed cutover, original-mirror rollback and a second encrypted boot using a temporary boot
 disk. All six existing OSDs returned up and in, and files written from the guest survived each
 transition. Each replacement disk also booted the encrypted root independently under Secure Boot.
-A second AWS walkthrough used the internal lab USB with its enrolled lab MOK for the offline copy
-and boot setup, then repeated cutover, rollback and each disk boot with the USB detached.
+An AWS operator rehearsal started from an independently verified cold staging copy. The internal
+lab USB booted with the enrolled lab MOK. It used separate read-only input media and two encrypted
+removable key copies. Both the original and staging mirrors were unchanged by the offline copy.
+Cutover, rollback and the second encrypted boot preserved host-local data and guest writes.
+Both disks booted independently, with the second using the separately recovered key copy.
 Qualification of the final release-signed image on physical hardware is pending.
 
 ## 1. Record the node and cluster
@@ -71,9 +74,11 @@ the signed sources; the current package validation expects a known unencrypted r
 
 Boot the temporary environment with the installed node's ZFS host ID already active. Verify
 `hostid` against the installed node and compare `/etc/hostid` byte-for-byte with the saved file.
-Use a temporary root independent of both mirrors. The lab runtime uses ext4. Require Secure Boot,
-the qualified kernel and loaded wolfZFS cohort, kernel FIPS mode, and the key-generation readiness
-checks in the encrypted-root guide. Disable storage auto-import in the temporary environment.
+Use a temporary root independent of both mirrors. Require Secure Boot, the qualified kernel and
+loaded wolfZFS cohort, kernel FIPS mode, and the key-generation readiness checks in the
+encrypted-root guide. Disable storage auto-import in the temporary environment.
+For offline USB use, bring the saved host ID and any supplemental files on separate read-only
+media. Verify the files against a manifest whose digest you recorded separately.
 Disconnect the original boot
 pair and OSDs from this environment. Attach the prepared copy read-only and both empty targets
 read/write. Match serials against the inventory. Run the remaining commands in Bash as root.
@@ -112,8 +117,11 @@ to **the two targets only**. Use the imported source paths above in place of the
 Require distinct empty disks, no partitions, signatures, holders, mounts or open users, and
 capacity for both source filesystems. Create the provisioning directory and apply the swap and
 core-dump safeguards. Partition only those two disks. Follow sections 4–5 for external key
-retention and target creation. Require both new datasets mounted at the expected paths, inheriting
-AES-256-GCM from `rootpool`, and a healthy mirror with zero device errors.
+retention and target creation. For an offline USB session, use separately encrypted removable
+storage for key custody. Verify each copy without displaying the key, then unmount, close and
+remove the custody devices. Confirm the inventory after the devices disappear from `lsblk`.
+Require both new datasets mounted at the expected paths, inheriting AES-256-GCM from `rootpool`,
+and a healthy mirror with zero device errors.
 
 ## 4. Copy the stopped node
 
