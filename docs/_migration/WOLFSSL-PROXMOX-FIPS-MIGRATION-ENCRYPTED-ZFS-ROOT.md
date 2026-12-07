@@ -15,9 +15,10 @@ Apply section 1's Ceph requirements and inventory, run section 2 once, then run 
 and 5 on each node in turn.
 
 Verify an off-node backup and simulate APT with the manifest's exact authentication packages.
-The newer Rust build needs a newer Proxmox network package. Enroll and verify the
-[wolfSSL signing key](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
-on the stock kernel before draining OSDs. Reboot and verify quorum one node at a time.
+The newer Rust build needs a newer Proxmox network package. Before draining OSDs, use
+Foundation's [signing-key checks](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
+and [console steps](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify)
+to enroll the key while booting the stock kernel. Reboot and verify quorum one node at a time.
 Require every PG active before recreating OSDs, then require
 `HEALTH_OK` and all PGs `active+clean` before moving on. Record the new OSD IDs and UUIDs
 for cutover and rollback.
