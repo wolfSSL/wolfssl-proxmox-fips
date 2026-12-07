@@ -1,13 +1,27 @@
 # Experimental migration to an encrypted ZFS boot mirror with existing Ceph
 
 Replace one node's unencrypted Proxmox installer ZFS mirror with an encrypted mirror. Keep the
-original boot disks powered off for rollback. The node rejoins with its existing identity and encrypted Ceph
-OSDs. This is a replacement-disk procedure for FIPS Ready.
+original boot disks offline for rollback. The node rejoins with its existing identity and
+Ceph OSDs. Use FIPS Ready.
 
 **Evaluation status.** On AWS, one node in a three-node PVE 9.2.32 FIPS Ready cluster completed
 cutover, rollback and a second encrypted boot with six existing encrypted OSDs. A cold staging
 copy and read-only boot USB preserved both source mirrors. Host files and guest writes survived,
 and each replacement disk booted independently under Secure Boot.
+
+## Prepare Ceph
+
+If any OSD uses stock encryption or has no encryption, complete the rolling conversion in the
+[in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster)
+before replacing the boot mirror. Follow its Ceph steps and keep the ZFS installer root in place.
+Verify an off-node backup and evacuate one node at a time. Drain its OSDs and confirm every PG
+is active before destroying them. Recreate them with the Ready encryption profile. Wait for
+`HEALTH_OK` and all PGs `active+clean` before converting the next node.
+
+For PVE 9.2.32, select the evaluation manifest's exact authentication package versions in the
+APT transaction. The newer Rust rebuild needs a newer Proxmox network package. Check the plan
+before draining any OSD. Once conversion is complete, record the current OSD IDs and UUIDs.
+Boot-mirror rollback leaves those OSDs in place.
 
 ## 1. Record the node and cluster
 
