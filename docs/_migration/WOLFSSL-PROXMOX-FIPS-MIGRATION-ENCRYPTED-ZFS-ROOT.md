@@ -1,40 +1,32 @@
 # Experimental migration to an encrypted ZFS boot mirror with existing Ceph
 
-Replace one node's unencrypted Proxmox installer ZFS mirror with an encrypted mirror. Keep the
-original boot disks offline for rollback. The node rejoins with its existing identity and
-Ceph OSDs. Use FIPS Ready.
+Replace one node's unencrypted ZFS boot mirror while preserving its identity and Ceph OSDs.
+Keep the original boot disks offline for rollback. Use PVE 9.2.32 FIPS Ready.
 
-**Evaluation status.** A three-node PVE 9.2.32 AWS cluster converted six stock OSDs,
-including disks with and without encryption. One node then passed encrypted cutover, rollback
-and a second encrypted boot under Secure Boot. Its identity, host files, OSDs and guest writes
-survived. The pre-conversion backup restored successfully, and each replacement disk booted independently.
+**AWS evaluation.** A three-node cluster converted six existing OSDs, then migrated one boot
+mirror. Cutover, rollback, backup restore and independent boots from both replacement disks
+passed. Host and guest data survived.
 
 ## Prepare Ceph
 
-If any OSD uses stock encryption or has no encryption, complete the rolling conversion in the
-[in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster)
-before replacing the boot mirror. Use sections 2–5 and keep the ZFS installer root in place.
-Verify an off-node backup and evacuate one node at a time. Drain its OSDs and confirm every PG
-is active before destroying them. Recreate them with the Ready encryption profile. Wait for
-`HEALTH_OK` and all PGs `active+clean` before converting the next node.
+Convert unencrypted or stock-encrypted OSDs before replacing the boot mirror. Follow
+[sections 2–5 of the in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster)
+with the installer root still active.
 
-For PVE 9.2.32, select the evaluation manifest's exact authentication package versions in the
-APT transaction. The newer Rust rebuild needs a newer Proxmox network package. Check the plan
-before draining any OSD. Once conversion is complete, record the current OSD IDs and UUIDs.
-Boot-mirror rollback leaves those OSDs in place.
+Verify an off-node backup and simulate APT with the manifest's exact authentication packages
+before draining any OSD. The newer Rust build needs a newer Proxmox network package. Evacuate
+one node at a time. Require every PG active before recreating its OSDs, then require
+`HEALTH_OK` and all PGs `active+clean` before moving on. Record the new OSD IDs and UUIDs
+for cutover and rollback.
 
 ## 1. Record the node and cluster
 
-Require an unencrypted installer mirror, a separate bootable staging copy of that mirror, two
-empty replacement disks, a temporary boot environment, console access, tested guest backups,
-and external custody of the new wrapping key.
-Verify the cluster can keep quorum and maintain the required replicas while one host is offline.
-Plan guest placement and verify the existing OSD encryption. Freeze configuration changes
-through the rollback decision.
+Prepare a bootable staging copy, two empty replacement disks, a temporary boot environment,
+console access, tested off-node backups and external key custody. Verify quorum and replica
+availability with one host offline. Freeze configuration changes through the rollback decision.
 
-Record the following off-node. Keep an actual copy of the installed node's four-byte
-`/etc/hostid` for the temporary environment. Record each boot disk and OSD by serial and stable
-device ID. Record the existing OSD IDs, OSD UUIDs and encrypted flags without logging lockbox keys.
+Save the node's four-byte `/etc/hostid` off-node. Record boot disks and OSDs by serial and
+persistent path. Capture OSD IDs, UUIDs and encryption flags while keeping lockbox keys private.
 
 ```sh
 hostname -s
@@ -53,41 +45,35 @@ for osd, devices in json.load(sys.stdin).items():
         print(osd, d["type"], d["tags"].get("ceph.osd_fsid"), d["tags"].get("ceph.encrypted"))'
 ```
 
-Require quorum, healthy mirrors, all intended OSDs up/in, clean PGs and the expected encrypted
-OSD headers. Record hashes inside a Ceph-backed guest and verify a fresh write. Record every
-filesystem and local guest volume. The verified copy covers `rpool/ROOT/pve-1` and
-`rpool/var-lib-vz`. Stop for additional data-bearing datasets, zvols or required snapshots.
-Inspect even unmounted installer parent datasets for files outside these two filesystems.
+Require quorum, healthy mirrors, encrypted OSD headers, all OSDs up and in, and clean PGs.
+Verify a write and record hashes inside a Ceph-backed guest. Inventory mounted and unmounted
+datasets and local volumes. Stop if data outside `rpool/ROOT/pve-1` and `rpool/var-lib-vz`
+needs migration. Check zvols and required snapshots.
 
 ## 2. Prepare an unencrypted copy
 
-Evacuate or stop guests and prevent HA from restarting them here. Run the applicable monitor and
-OSD stop checks. Record existing OSD flags. If maintenance requires `noout`, record who set it.
-Shut down the node normally. Preserve its original boot mirror offline. Make a consistent,
-bootable working copy of both stopped boot disks. Boot the copy with the node's firmware trust
-state and keep other copies of the same identity offline.
+Evacuate guests and prevent HA restarts on this node. Check monitor and OSD stop safety,
+record maintenance flags, and shut down normally. Copy both boot disks and keep the originals
+offline. Boot only the staging copy using the node's firmware trust state.
 
 Follow the signed Ready package selection, exact pins and checksum checks in
 [Encrypted ZFS root, section 1](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#1-prepare-and-boot-the-provisioning-source).
-Stage the cohort on this **unencrypted working copy**, before creating the encrypted target.
-Use PVE 9.2.32 for this evaluation. Require an unencrypted root, Secure Boot and kernel FIPS
-mode. Simulate the install against the signed sources. Stop on unrelated changes, removals,
-Ceph package changes or missing security fixes. Verify the installed versions, a clean
-`dpkg --audit` and `ENABLED=no` in `/etc/wolfssl-fips/zfs-root.conf`, then shut down cleanly.
-The package checks the unencrypted root on first install.
+Stage the packages on the **unencrypted copy** with Secure Boot and kernel FIPS mode active.
+Simulate APT against the signed sources. Stop on package removals, Ceph changes, unrelated
+changes or missing security fixes. Verify the exact versions, clean `dpkg --audit` and
+`ENABLED=no` in `/etc/wolfssl-fips/zfs-root.conf`, then shut down normally.
 
 ## 3. Import the prepared mirror and create the replacement
 
-Boot the temporary environment with the installed node's ZFS host ID already active. Verify
-`hostid` against the installed node and compare `/etc/hostid` byte-for-byte with the saved file.
-Use a temporary root independent of both mirrors. Require Secure Boot, the qualified kernel and
-loaded wolfZFS cohort, kernel FIPS mode, and the key-generation readiness checks in the
-encrypted-root guide. Disable storage auto-import in the temporary environment.
-For offline USB use, bring the saved host ID and any supplemental files on separate read-only
-media. Verify the files against a manifest whose digest you recorded separately.
-Disconnect the original boot pair and OSDs from this environment. Attach the prepared copy read-only and both empty targets
-read/write. Match serials against the inventory. Run the remaining commands in Bash as root.
-Substitute the prepared mirror member partitions and its verified pool GUID.
+Boot a separate temporary environment with storage auto-import disabled. Require Secure
+Boot, kernel FIPS mode, the qualified kernel and wolfZFS modules, and the key-generation
+checks in the encrypted-root guide. Verify the active ZFS host ID and match `/etc/hostid`
+to the saved file. For offline USB, verify supplemental files against an independently
+recorded manifest digest and use separate read-only media.
+
+Disconnect the original boot disks and all OSDs. Check serials, attach the prepared copy
+read-only, and attach both empty targets read/write. Run the commands as root in Bash.
+Use the prepared mirror's verified GUID and member partitions.
 
 ```sh
 set -euo pipefail
@@ -115,8 +101,8 @@ cmp /etc/hostid "$src/etc/hostid"
 findmnt -R "$src"
 ```
 
-Require exactly the expected source datasets mounted read-only. Set `target_a` and `target_b`
-to the two approved whole-disk IDs. Apply the device checks in
+Verify the read-only source mounts. Set `target_a` and `target_b` to the approved whole disks
+and run the device checks in
 [sections 2–5](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#2-select-the-final-devices)
 to **the two targets only**. Use the imported source paths above in place of the running root.
 Require distinct empty disks, no partitions, signatures, holders, mounts or open users, and
@@ -187,8 +173,8 @@ Boot the replacement mirror, select the approved encrypted-root entry and unlock
 Run [section 10's host checks](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#10-accept-the-actual-target-root-before-ceph-configuration).
 Require all seven encrypted-root checks, both managed ESPs and Secure Boot. Resolve every verifier
 failure. If the host has no standalone LUKS data volume, confirm that warning matches the inventory.
-The 9.2.32 evaluation also detected OpenSSL without wolfProvider in `pve-notify-worker.service`.
-Resolve notification TLS scope before accepting that service. Skip section 10.1's Ceph creation steps.
+Outbound notification TLS is outside this evaluation. Review any `pve-notify-worker.service`
+warning against that scope. Skip section 10.1 on this existing cluster.
 
 Repeat section 1's identity and cluster checks. Require the original node ID, Ceph FSID, OSD IDs
 and UUIDs, and passing OSD crypto checks (AES-CBC-ESSIV-SHA256 data and keyslot ciphers,

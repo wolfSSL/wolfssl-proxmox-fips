@@ -1,65 +1,49 @@
 # Experimental encrypted ZFS root for a Ceph node
 
-Provision a new encrypted ZFS host-root mirror with the separate Ceph guest-storage
-profile. This experimental FIPS Ready procedure uses UEFI GRUB through signed
-shim/MOK, two Proxmox-managed VFAT ESPs, native AES-256-GCM and an external random
-hex wrapping key entered at the attended boot prompt. The guest-ZFS/Ceph
-metapackage conflict remains unchanged; do not install `wolfssl-fips-pve-zfs`.
+Provision an encrypted AES-256-GCM ZFS boot mirror for a new FIPS Ready Ceph node.
+The evaluation requires UEFI Secure Boot with signed shim, GRUB and MOK, two
+Proxmox-managed VFAT ESPs, and an external hex key entered at the boot console.
+Leave the separate guest-ZFS profile disabled.
 
-This is a separate evaluation path, outside the qualified root layouts in
-[Foundation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#1-requirements-and-repository-choice).
-It does not add production support, installer-ISO encryption, a FIPS certificate,
-an approved operating environment or whole-system approval. BIOS, systemd-boot,
-existing production-root conversion, passphrase-derived root keys and active-root
-package removal or stock conversion are outside this profile.
+This experimental evaluation covers the documented boot and Ceph paths.
+See [Foundation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#1-requirements-and-repository-choice)
+for supported root layouts and the
+[boot-mirror migration](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md)
+for existing Ceph nodes.
 
-For an existing node with encrypted Ceph OSDs, see the
-[experimental boot-mirror migration](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
-
-Run commands as root on the Proxmox node unless labeled **management host**.
-Replace angle-bracket placeholders before running a block. Stop at a failed
-command and inspect the state; disk creation and copy phases are not replayable.
+Run commands as root on Proxmox unless marked **management host**. Replace
+placeholders, and inspect partial state before retrying a failed step.
 
 ## Prerequisites
 
-- A fresh Proxmox VE 9.2 amd64 installation on temporary source disks, using the
-  installer's unencrypted ZFS mirror. Require a separate ZFS dataset mounted at
-  `/var/lib/vz`, no guests, no cluster membership and no initialized Ceph data.
-- Two additional empty final boot disks with enough mirror capacity for the fresh
-  OS, host data and free-space reserve. Keep dedicated NVMe OSD disks separate.
-  This procedure never partitions those OSD disks.
-- Secure Boot through the signed shim/GRUB path, console access for MOK enrollment
-  and attended unlock, and independently verified ECDSA administrative SSH access.
-- A Linux management host with OpenSSH and separately mounted encrypted
-  primary and recovery custody volumes. Verify their encryption, separate backing
-  devices and recovery access using the site's storage controls before proceeding.
-  They must remain outside both Proxmox filesystems and their boot disks.
-- No active swap on the source or management host during private operations.
-  Disable piped core collectors and process dumps as specified below. Do not use
-  terminal/session recording for private input.
-- Access to the signed wolfSSL FIPS Ready APT repository. This evaluation uses
-  Proxmox VE 9.2.32 and the `encrypted-root` component.
+- Fresh PVE 9.2.32 amd64 on an unencrypted installer ZFS mirror with a separate
+  dataset at `/var/lib/vz`. The node starts without guests, cluster membership or
+  Ceph data.
+- Two empty replacement boot disks with spare capacity for the OS and host data.
+  Keep the dedicated NVMe OSD disk separate.
+- Console access for MOK enrollment and unlock. Verify ECDSA administrative SSH
+  from the Linux management host.
+- Two independently backed, encrypted key-custody volumes on the management
+  host. Verify both devices and recovery access.
+- Swap, core collectors and private-session recording disabled during key
+  handling.
+- The signed FIPS Ready APT feed with the `encrypted-root` component.
 
-The temporary source is plaintext provisioning media. Encryption of the final
-root does not erase it. Retain it offline until acceptance, then retire it under
-the site's media and credential policy. The final ESPs are also unencrypted;
-neither they nor an initramfs may contain the operational wrapping key.
+Keep the plaintext source offline until acceptance, then retire it under site
+policy. Keep the wrapping key outside both Proxmox filesystems, both ESPs and
+all initramfs files.
 
-Use the example final pool name `rootpool`, distinct from the source pool. Change
-it consistently if required. The root dataset is `rootpool/ROOT/pve-1`; the sibling
-`rootpool/var-lib-vz` inherits the same encryption root.
+Use a pool name distinct from the source. This guide uses `rootpool`, with
+`rootpool/ROOT/pve-1` and `rootpool/var-lib-vz` sharing one encryption root.
 
 ## 1. Prepare and boot the provisioning source
 
 Save the [Proxmox 9.2.32 evaluation preferences](scripts/pve-9.2.32-evaluation.pref),
-the [initial cohort checksums](scripts/encrypted-root-9.2.32-SHA256SUMS) and the
-[package selection verifier](scripts/verify-evaluation-selection.py) from this
-guide at `/root/<guide-assets>/`. The preferences select versions from the
-Proxmox-signed 9.2.32 snapshot using the ordinary Proxmox repository. Debian,
-Debian security and the separate Ceph Tentacle repository keep their normal
-package priorities. Install the
-preferences before updating the fresh Proxmox source. Require Proxmox VE
-9.2.32 as both the installed and candidate version when continuing.
+the [cohort checksums](scripts/encrypted-root-9.2.32-SHA256SUMS), and the
+[package selection verifier](scripts/verify-evaluation-selection.py) in
+`/root/<guide-assets>/`. Install the Proxmox version pins before updating.
+Require `pve-manager` 9.2.32 as both the installed and candidate version.
+Keep the normal Debian and Ceph Tentacle priorities.
 
 ```sh
 set -euo pipefail
@@ -73,17 +57,13 @@ test "$(apt-cache policy pve-manager | awk '/Candidate:/ {print $2}')" = 9.2.32
 test "$(dpkg-query -W -f='${Version}' pve-manager)" = 9.2.32
 ```
 
-Complete [Ceph package preparation](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#1-prepare-the-ceph-packages)
-before adding the wolfSSL source. Do not initialize Ceph yet. Follow Foundation
-[SSH preparation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access),
-[repository authentication](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#3-add-the-repository-and-preferences)
-and [MOK enrollment preparation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key).
-Use the FIPS Ready repository with `Components: main ceph-tentacle encrypted-root`
-on this evaluation node.
-
-Install both preference packages in their own transaction, before any ZFS
-replacement. Use the experimental selection below in place of Foundation's
-ordinary section-5 storage-profile selection.
+Install the [stock Ceph packages](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#1-prepare-the-ceph-packages).
+Defer Ceph initialization until section 10.1. Follow Foundation for
+[SSH](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access),
+[APT signing](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#3-add-the-repository-and-preferences),
+and [MOK enrollment](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key).
+Enable Ready components `main ceph-tentacle encrypted-root`. Install the
+preference packages before selecting the experimental cohort.
 
 ```sh
 set -euo pipefail
@@ -92,9 +72,8 @@ apt install wolfssl-fips-pve-apt wolfssl-fips-pve-apt-zfs
 apt update
 ```
 
-Download the initial ten-package cohort from the signed APT sources into an
-empty, root-owned directory. The checksum file from this guide binds the
-download to the tested release.
+Download the ten pinned packages from signed APT into an empty, root-owned
+directory. Verify them against the guide's checksum file.
 
 ```sh
 set -euo pipefail
@@ -107,7 +86,7 @@ cd "$bundle"
 bundle_members=$(find . -mindepth 1 -maxdepth 1 -print)
 test -z "$bundle_members"
 install -o root -g root -m 0644 /root/<guide-assets>/encrypted-root-9.2.32-SHA256SUMS SHA256SUMS
-checksums_sha256=40aea7455a014a2afc9ed120c9a5ac663d2e7fb4026eaf927c4bcc3a16c93692
+checksums_sha256=637978451ac46012d69f5cd6320b16d7c3a12fe07f54c470234eba49e21ceedb
 evaluation_versions=(
   libpve-access-control=9.2.2+wolfauth1
   libpve-common-perl=9.2.12+wolfauth2
@@ -115,7 +94,7 @@ evaluation_versions=(
   proxmox-kernel-7.0.14-23+wolfcrng11-pve=7.0.14-23
   proxmox-kernel-wolfcrng=7.0.14-23+wolfcrng11+zfsroot20261118.2
   wolfssl-fips-kmod-7.0.14-23+wolfcrng11-pve=5.9.1-1+fipsready1+zfsroot20261118.2
-  wolfssl-fips-pve-config=1.0.28-1~ezr20261201.1
+  wolfssl-fips-pve-config=1.0.28-1~ezr20261207.1
   wolfssl-fips-pve-zfs-root=0.1.0-1~ezr20261201.1
   wolfzfs-kmod-7.0.14-23+wolfcrng11-pve=2.4.4-1+wolfzfs3+zfsroot20261118.2
   wolfzfs-kmod=7.0.14-23+wolfcrng11+zfsroot20261118.2
@@ -186,16 +165,13 @@ dpkg-query -W -f='${Package}\t${Version}\n' \
 reboot
 ```
 
-Review the simulated and actual transactions; do not accept removal of the
-integration or intended storage packages. The LUKS metapackage is for separate
-local volumes and may be omitted if none are required; Ceph OSD encryption already
-includes its cryptsetup integration. Do not create or enable source root policy.
+Review both transactions. Keep the integration and intended storage packages,
+and leave source root policy disabled. Use the LUKS metapackage only for
+separate local volumes.
 
-The separate evaluation preference file pins only the ten authenticated package
-versions, leaving the published general preferences in place. It prevents a later
-upgrade from selecting older published builds in place of this evaluation cohort.
-Replace these exact pins when moving to a new qualified evaluation cohort. A metadata-query failure leaves the existing preference file untouched;
-inspect the retained hidden temporary file rather than installing its partial contents.
+Keep the ten exact pins through the evaluation. Replace them together for a new
+qualified cohort. Inspect any incomplete temporary preferences file after a
+metadata error.
 
 Attend any queued MOK enrollment using [Foundation section 6](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
 After reboot, reconnect with the verified ECDSA identity. Require the selected
@@ -219,19 +195,15 @@ fi
 printf 'Provisioning-source verifier status: %s\n' "$verifier_status"
 ```
 
-Confirm that the loaded kernel and wolfZFS/SPL/LinuxKM match the installed packages.
-Review the verifier output and allow only the ordinary unconfigured-storage
-results described in Foundation for this temporary source.
-Resolve kernel, provider, signing and SSH failures before provisioning. Use `--login`
-separately at an interactive terminal when checking management credentials; its
-password prompt reads `/dev/tty`.
+Match the loaded kernel and modules to the package versions. Resolve kernel,
+provider, signing and SSH failures before provisioning. Review unconfigured
+storage results against Foundation. Run `--login` separately at a terminal.
 
 ## 2. Select the final devices
 
-Set persistent identities for the two empty final boot disks and the dedicated
-OSD disk. Review their serial numbers, sizes and source-pool membership before
-continuing. The following guards refuse targets with partitions, signatures,
-mounts or holders; they do not replace the physical device-identity check.
+Identify both empty boot disks and the separate OSD by persistent path,
+serial, size and pool membership. Run the partition, signature, mount and
+holder checks before writing.
 
 ```sh
 set -euo pipefail
@@ -277,16 +249,13 @@ print('Empty final devices checked; no device modified')
 PY
 ```
 
-Keep these source-shell variables for subsequent node steps. If reconnecting,
-set them again and repeat the public identity and mount checks appropriate to the
-current stage. Do not replay empty-device checks over an already created target.
+Keep these variables for later steps. After reconnecting, recheck disk
+identities and mounts for the current stage.
 
 ## 3. Partition only the checked final pair
 
-**Warning:** The next commands partition and format the two selected final boot
-disks. Confirm their persistent identities immediately before running them.
-The reserved first partition follows Proxmox geometry; this profile boots only
-through UEFI GRUB. The OSD disk is not an argument to any write command.
+Confirm both boot disk identities immediately before partitioning and formatting.
+Keep the OSD disk out of every write command.
 
 ```sh
 for disk in "$target_a" "$target_b"; do
@@ -304,8 +273,7 @@ lsblk -b -o PATH,SIZE,PARTTYPE,FSTYPE,UUID "$target_a" "$target_b" "$osd"
 ```
 
 Require unique GPTs, two 1 GiB VFAT ESPs with distinct UUIDs, and two ZFS
-members. The ESPs need room for staging and retaining approved boot pairs.
-Do not rerun this phase over partial state; inspect it first.
+members. Inspect partial state before retrying.
 
 ## 4. Retain the new wrapping key outside Proxmox
 
@@ -314,15 +282,9 @@ obtain a random 256-bit wrapping key as 64 hexadecimal digits. The key must
 remain available independently of the Proxmox root and its boot disks. Keep a
 separately accessible recovery copy.
 
-The example below uses the standard OpenSSL CLI on the provisioning node with
-the configuration shipped by the `wolfprovider-fips` package. Keep the packaged
-configuration and the Foundation APT preferences in place. If your site uses
-different OpenSSL settings or key-generation tooling, apply and maintain those
-settings through your site's provisioning process.
-
-The example writes directly over verified SSH into a new protected file.
-Confirm the custody locations before running it. Quarantine any destination
-left by a failed generation or transfer.
+This example uses the packaged `wolfprovider-fips` configuration and writes
+over verified SSH to a new custody file. Check both custody locations and
+quarantine files from failed transfers.
 
 Prepare a root-owned SSH configuration with the ECDSA administrative identity
 already authorized by Foundation. Use the verified `known_hosts` established
@@ -711,25 +673,15 @@ chroot "$target_root" proxmox-boot-tool kernel list
 test "$(cat "$target_root/etc/kernel/proxmox-boot-pin")" = "$selected_kernel"
 ```
 
-Check the chroot results before the build. `/proc/cmdline` remains the
-source boot's public command line; no target early receipt exists yet. Require
-actual target filesystem resolution, successful grub-mkrelpath and both exact
-final leaves from grub-probe. Stock GRUB's fs(/) probe can return1 with the known
-`unknown filesystem` diagnostic for encrypted root; this does not establish a
-failure of the native mounted ZFS filesystem. The stock grub-mkconfig path
-tolerates that diagnostic while Proxmox binds each public FAT ESP on `/boot`
-to prepare boot files. Require the separate device, ESP and final artifact checks.
-Stop
-if the chroot resolves the source or unexpected disks. Do not manufacture a
-receipt or call `--accept-boot` during staging.
+Require the chroot to resolve the target root, `grub-mkrelpath` to succeed,
+and `grub-probe` to identify both final disks. The stock filesystem probe may
+report `unknown filesystem` on encrypted root. Continue only when the mount,
+device and ESP checks pass. The target boot receipt comes from the installed
+boot.
 
-The read-only, rslave `/run/udev` bind supplies the source's public device database
-inside the otherwise separate target `/run`; verify matching lsblk/blkid metadata
-before PBT. Recursive `/run` unmount later removes this bind too. GRUB reads public
-boot artifacts on the ESPs; native ZFS unlock occurs later.
-
-The separate `/run` must contain an empty root-owned mode1777 `/run/lock` before
-package maintenance or cohort activation. Do not reuse the source runtime directory.
+Keep target `/run` separate, with an empty root-owned `/run/lock` at mode
+1777 and the read-only `/run/udev` bind. Match `lsblk` and `blkid` before
+running `proxmox-boot-tool`.
 
 The direct initial initramfs build precedes ESP init. The normal
 updater refreshes both ESPs, validates flat public `/vmlinuz-*` and `/initrd.img-*`
@@ -827,11 +779,8 @@ fi
 printf 'Full verifier native status: %s\n' "$verifier_status"
 ```
 
-Require the root-specific checker to succeed. Review every full-verifier result
-before the next block; only the known ordinary not-yet-configured storage failures
-may be deferred. No root, early receipt, backing-path, provider or module failure
-is deferred. The direct root checker runs the same host-root checks as the full verifier; it
-does not substitute for reviewing the remaining service and storage results.
+Require the root checker to pass and review the full verifier output.
+Defer only the known unconfigured-storage findings until storage is set up.
 
 ```sh
 printf '%s\n' encrypted-root-public-persistence-test > /var/lib/root-provisioning-public-data
@@ -945,16 +894,12 @@ is the sole reason for the check 28 failure.
 
 ## 11. Maintain an accepted encrypted-root node
 
-Perform updates only with a healthy mirror, clean package state, both ESPs
-available, retained wrapping/recovery keys and usable console access. Resolve
-every root-check failure before changing packages. Use only a coherent root-aware
-evaluation cohort; do not bypass its dependencies with a stock kernel or the
-conflicting guest-ZFS metapackage.
+Before updating, require a healthy mirror, clean APT state, both ESPs,
+console access and both key copies. Resolve root-check failures first.
 
-The exercised update procedure covers reviewed root-integration and common
-configuration changes within the same kernel cohort. A transition to a different
-kernel, module or provider requires a separately qualified vendor cohort and
-successful encrypted-root boot test before use.
+This procedure covers reviewed root and config updates within the tested
+kernel cohort. Test encrypted-root boot separately before changing the kernel,
+modules or provider.
 
 ```sh
 set -euo pipefail
@@ -972,11 +917,8 @@ approved for this experimental cohort. For a newer qualified cohort, follow the 
 instructions for its signed APT package selection;
 do not rerun its disabled-source policy or provisioning probe checks on active root.
 
-After APT completes, run the normal updater explicitly, including after a
-common-config-only upgrade. The root file triggers do not watch the common
-checker path. The updater checks the new boot image and publishes the selected
-pair on both ESPs. After reboot, the root checker can match the new image to the
-current boot receipt.
+After APT completes, run the updater even for a config-only upgrade. Verify
+the new boot pair on both ESPs and match it to the receipt after reboot.
 
 ```sh
 set -euo pipefail
@@ -1021,15 +963,10 @@ wrapping key cannot be repaired by a package reinstall or guest backup. Keep the
 temporary source offline until the final root, reboot, storage and recovery checks
 are accepted. Do not assume an unencrypted source is an up-to-date data backup.
 
-At an unlock failure, use the controlled console and preserve the public error.
-For failed-boot repair, use compatible provisioning media and contact wolfSSL;
-retaining an accepted archive does not provide an arbitrary older-cohort restore
-procedure.
-Do not repeatedly rebuild or replace a pool, change key format or introduce a key
-file into an ESP/initramfs. An unavailable mirror member or nonzero pool counter
-requires diagnosis before acceptance. Preserve `zpool status -P` and validate
-recovered data; do not automatically clear counters or treat a successful boot
-as proof that recovery completed.
+On unlock failure, preserve the console error without recording key input.
+Use compatible provisioning media for repair. Preserve `zpool status -P` and
+diagnose missing members or nonzero counters before accepting recovery. Verify
+recovered data and keep the wrapping key outside the boot artifacts.
 
 Preserve import-time checksum reports separately from the resilver, scrub and
 data-readback results. Compare diagnosed reporting behavior with the matching
