@@ -35,7 +35,11 @@ for cutover and rollback.
 
 Prepare a bootable staging copy, two empty replacement disks, a temporary boot environment,
 console access, tested off-node backups and external key custody. Verify quorum and replica
-availability with one host offline. Freeze configuration changes through the rollback decision.
+availability with one host offline.
+
+Before recording `storage.cfg`, evacuate any guest volumes on the source pool, such as
+`local-zfs` on `rpool/data`. Restrict that storage to the nodes still using it, or disable it
+if unused clusterwide. Freeze configuration changes through the rollback decision.
 
 Save the node's four-byte `/etc/hostid` off-node. Record boot disks and OSDs by serial and
 persistent path. Capture OSD IDs, UUIDs and encryption flags while keeping lockbox keys private.
