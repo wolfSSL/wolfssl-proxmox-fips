@@ -4,10 +4,10 @@ Replace one node's unencrypted Proxmox installer ZFS mirror with an encrypted mi
 original boot disks offline for rollback. The node rejoins with its existing identity and
 Ceph OSDs. Use FIPS Ready.
 
-**Evaluation status.** On AWS, one node in a three-node PVE 9.2.32 FIPS Ready cluster completed
-cutover, rollback and a second encrypted boot with six existing encrypted OSDs. A cold staging
-copy and read-only boot USB preserved both source mirrors. Host files and guest writes survived,
-and each replacement disk booted independently under Secure Boot.
+**Evaluation status.** A three-node PVE 9.2.32 AWS cluster converted six stock OSDs,
+including disks with and without encryption. One node then passed encrypted cutover, rollback
+and a second encrypted boot under Secure Boot. Its identity, host files, OSDs and guest writes
+survived. Earlier AWS tests also booted each replacement disk independently.
 
 ## Prepare Ceph
 
