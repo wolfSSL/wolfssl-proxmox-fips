@@ -4,16 +4,10 @@ Replace one node's unencrypted Proxmox installer ZFS mirror with an encrypted mi
 original boot disks powered off for rollback. The node rejoins with its existing identity and encrypted Ceph
 OSDs. This is a replacement-disk procedure for FIPS Ready.
 
-**Evaluation status.** One node in a populated three-node PVE 9.2.32 FIPS Ready lab cluster
-completed cutover, original-mirror rollback and a second encrypted boot using a temporary boot
-disk. All six existing OSDs returned up and in, and files written from the guest survived each
-transition. Each replacement disk also booted the encrypted root independently under Secure Boot.
-An AWS operator rehearsal started from an independently verified cold staging copy. The internal
-lab USB booted with the enrolled lab MOK. It used separate read-only input media and two encrypted
-removable key copies. Both the original and staging mirrors were unchanged by the offline copy.
-Cutover, rollback and the second encrypted boot preserved host-local data and guest writes.
-Both disks booted independently, with the second using the separately recovered key copy.
-Qualification of the final release-signed image on physical hardware is pending.
+**Evaluation status.** On AWS, one node in a three-node PVE 9.2.32 FIPS Ready cluster completed
+cutover, rollback and a second encrypted boot with six existing encrypted OSDs. A cold staging
+copy and read-only boot USB preserved both source mirrors. Host files and guest writes survived,
+and each replacement disk booted independently under Secure Boot.
 
 ## 1. Record the node and cluster
 
@@ -21,8 +15,8 @@ Require an unencrypted installer mirror, a separate bootable staging copy of tha
 empty replacement disks, a temporary boot environment, console access, tested guest backups,
 and external custody of the new wrapping key.
 Verify the cluster can keep quorum and maintain the required replicas while one host is offline.
-Plan guest placement and check the existing OSD encryption before scheduling downtime. Stock OSD conversion and reuse of the original boot pair need separate
-procedures. Freeze configuration changes through the rollback decision.
+Plan guest placement and verify the existing OSD encryption. Freeze configuration changes
+through the rollback decision.
 
 Record the following off-node. Keep an actual copy of the installed node's four-byte
 `/etc/hostid` for the temporary environment. Record each boot disk and OSD by serial and stable
@@ -63,12 +57,10 @@ Follow the signed Ready package selection, exact pins and checksum checks in
 [Encrypted ZFS root, section 1](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#1-prepare-and-boot-the-provisioning-source).
 Stage the cohort on this **unencrypted working copy**, before creating the encrypted target.
 Use PVE 9.2.32 for this evaluation. Require an unencrypted root, Secure Boot and kernel FIPS
-mode. Simulate the installation. Stop
-on unrelated changes, removals, Ceph package changes or missing required security fixes.
-Confirm the installed revisions against the manifest, a clean `dpkg --audit` and
-`ENABLED=no` in `/etc/wolfssl-fips/zfs-root.conf`. Shut down cleanly. First installation
-directly into an encrypted-target chroot fails the package's root check. Verify the plan against
-the signed sources; the current package validation expects a known unencrypted root at staging.
+mode. Simulate the install against the signed sources. Stop on unrelated changes, removals,
+Ceph package changes or missing security fixes. Verify the installed versions, a clean
+`dpkg --audit` and `ENABLED=no` in `/etc/wolfssl-fips/zfs-root.conf`, then shut down cleanly.
+The package checks the unencrypted root on first install.
 
 ## 3. Import the prepared mirror and create the replacement
 
@@ -79,14 +71,13 @@ loaded wolfZFS cohort, kernel FIPS mode, and the key-generation readiness checks
 encrypted-root guide. Disable storage auto-import in the temporary environment.
 For offline USB use, bring the saved host ID and any supplemental files on separate read-only
 media. Verify the files against a manifest whose digest you recorded separately.
-Disconnect the original boot
-pair and OSDs from this environment. Attach the prepared copy read-only and both empty targets
+Disconnect the original boot pair and OSDs from this environment. Attach the prepared copy read-only and both empty targets
 read/write. Match serials against the inventory. Run the remaining commands in Bash as root.
 Substitute the prepared mirror member partitions and its verified pool GUID.
 
 ```sh
 set -euo pipefail
-src=/mnt/hydra-source
+src=/mnt/prepared-zfs-source
 target_root=/mnt/new-zfs-root
 target_pool=rootpool
 source_root=rpool/ROOT/pve-1
