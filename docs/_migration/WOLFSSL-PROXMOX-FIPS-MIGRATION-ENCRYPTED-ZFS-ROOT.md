@@ -14,9 +14,11 @@ Follow the [in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#1-require
 Apply section 1's Ceph requirements and inventory, run section 2 once, then run sections 3.1, 4
 and 5 on each node in turn.
 
-Verify an off-node backup and simulate APT with the manifest's exact authentication packages
-before draining any OSD. The newer Rust build needs a newer Proxmox network package. Evacuate
-one node at a time. Require every PG active before recreating its OSDs, then require
+Verify an off-node backup and simulate APT with the manifest's exact authentication packages.
+The newer Rust build needs a newer Proxmox network package. Enroll and verify the
+[wolfSSL signing key](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
+on the stock kernel before draining OSDs. Reboot and verify quorum one node at a time.
+Require every PG active before recreating OSDs, then require
 `HEALTH_OK` and all PGs `active+clean` before moving on. Record the new OSD IDs and UUIDs
 for cutover and rollback.
 
