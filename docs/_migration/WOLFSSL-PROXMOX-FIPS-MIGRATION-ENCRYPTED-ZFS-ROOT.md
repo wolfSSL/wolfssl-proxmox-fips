@@ -77,11 +77,12 @@ changes or missing security fixes. Verify the exact versions, clean `dpkg --audi
 
 ## 3. Import the prepared mirror and create the replacement
 
-Boot a separate temporary environment with storage auto-import disabled. Require Secure
-Boot, kernel FIPS mode, the qualified kernel and wolfZFS modules, and the key-generation
-checks in the encrypted-root guide. Verify the active ZFS host ID and match `/etc/hostid`
-to the saved file. For offline USB, verify supplemental files against an independently
-recorded manifest digest and use separate read-only media.
+Boot a separate temporary environment with storage auto-import disabled. Use a separate
+boot disk prepared with the qualified cohort in section 1, or verified live media with the
+same kernel and modules. Verify Secure Boot, kernel FIPS mode and the key-generation checks
+in the encrypted-root guide. Match the active ZFS host ID and `/etc/hostid` to the saved
+node ID. For offline USB, use separate read-only media for supplemental files and verify them
+against an independently recorded manifest digest.
 
 Disconnect the original boot disks and all OSDs. Check serials, attach the prepared copy
 read-only, and attach both empty targets read/write. Run the commands as root in Bash.
