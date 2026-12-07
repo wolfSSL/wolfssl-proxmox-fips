@@ -14,8 +14,16 @@ Follow the [in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#1-require
 Apply section 1's Ceph requirements and inventory, run section 2 once, then run sections 3.1, 4
 and 5 on each node in turn.
 
-Verify an off-node backup and simulate APT with the manifest's exact authentication packages.
-The newer Rust build needs a newer Proxmox network package. Before draining OSDs, use
+Verify an off-node backup. On each node, simulate installation with the evaluated
+authentication packages. The newer Rust build needs a newer Proxmox network package.
+
+```sh
+apt -s install --allow-downgrades wolfssl-fips-pve-ceph \
+  libpve-access-control=9.2.2+wolfauth1 libpve-common-perl=9.2.12+wolfauth2 \
+  libpve-rs-perl=0.16.3+wolfmd51
+```
+
+Use these same versions in section 4 of the in-place guide. Before draining OSDs, use
 Foundation's [signing-key checks](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
 and [console steps](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify)
 to enroll the key while booting the stock kernel. Reboot and verify quorum one node at a time.
