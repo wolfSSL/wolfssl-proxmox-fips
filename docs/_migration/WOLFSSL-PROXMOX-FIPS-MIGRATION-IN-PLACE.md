@@ -19,6 +19,10 @@ Require an **ext4/LVM root**, separate data disks and console access through reb
 installed Proxmox version and wait for any missing support rebuilds. For Secure Boot, use the
 [signed shim/GRUB path](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key).
 
+The PVE 9.2.32 walkthroughs covered standalone LUKS, standalone ZFS guest storage, and three-node
+Ceph with RBD and CephFS on Ready and licensed v5. RBD-only clusters, HA-managed guests, Proxmox
+Backup Server, and separate OSD DB/WAL devices require separate qualification.
+
 Record guest data checks. Keep current guest backups off-node or encrypted, and protected off-node
 copies of LUKS headers and keys or ZFS keys. Existing archives on installer `local`
 stay plaintext after its content list changes. Delete those copies after section 10 passes.
