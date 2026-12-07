@@ -9,9 +9,10 @@ passed. Host and guest data survived.
 
 ## Prepare Ceph
 
-Convert unencrypted or stock-encrypted OSDs before replacing the boot mirror. Follow
-[sections 2–5 of the in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster)
-with the installer root still active.
+Convert unencrypted or stock-encrypted OSDs while the installer root is active.
+Follow the [in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#1-requirements-and-sequence).
+Apply section 1's Ceph requirements and inventory, run section 2 once, then run sections 3.1, 4
+and 5 on each node in turn.
 
 Verify an off-node backup and simulate APT with the manifest's exact authentication packages
 before draining any OSD. The newer Rust build needs a newer Proxmox network package. Evacuate
