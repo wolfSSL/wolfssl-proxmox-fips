@@ -73,7 +73,8 @@ apt update
 ```
 
 Download the ten pinned packages from signed APT into an empty, root-owned
-directory. Verify them against the guide's checksum file.
+directory and verify the checksums. Include `wolfssl-fips-pve-luks` in `selected`
+only for separate local LUKS data volumes.
 
 ```sh
 set -euo pipefail
@@ -166,8 +167,7 @@ reboot
 ```
 
 Review both transactions. Keep the integration and intended storage packages,
-and leave source root policy disabled. Use the LUKS metapackage only for
-separate local volumes.
+and leave source root policy disabled.
 
 Keep the ten exact pins through the evaluation. Replace them together for a new
 qualified cohort. Inspect any incomplete temporary preferences file after a
