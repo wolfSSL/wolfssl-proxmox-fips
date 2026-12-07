@@ -7,13 +7,13 @@ Ceph OSDs. Use FIPS Ready.
 **Evaluation status.** A three-node PVE 9.2.32 AWS cluster converted six stock OSDs,
 including disks with and without encryption. One node then passed encrypted cutover, rollback
 and a second encrypted boot under Secure Boot. Its identity, host files, OSDs and guest writes
-survived. Earlier AWS tests also booted each replacement disk independently.
+survived. The pre-conversion backup restored successfully, and each replacement disk booted independently.
 
 ## Prepare Ceph
 
 If any OSD uses stock encryption or has no encryption, complete the rolling conversion in the
 [in-place guide](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster)
-before replacing the boot mirror. Follow its Ceph steps and keep the ZFS installer root in place.
+before replacing the boot mirror. Use sections 2–5 and keep the ZFS installer root in place.
 Verify an off-node backup and evacuate one node at a time. Drain its OSDs and confirm every PG
 is active before destroying them. Recreate them with the Ready encryption profile. Wait for
 `HEALTH_OK` and all PGs `active+clean` before converting the next node.
@@ -194,7 +194,9 @@ Repeat section 1's identity and cluster checks. Require the original node ID, Ce
 and UUIDs, and passing OSD crypto checks (AES-CBC-ESSIV-SHA256 data and keyslot ciphers,
 PBKDF2 keyslots). Require the recorded daemon roles, quorum, all OSDs up/in and
 all PGs active+clean. Read the guest's pre-cutover data and make and verify a fresh write.
-Clear only the maintenance flag set for this migration and require `HEALTH_OK`.
+Clear only the maintenance flag set for this migration and require `HEALTH_OK`. After choosing
+which mirror to keep, complete any remaining
+[Ceph finalization](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#8-finalize-the-converted-ceph-cluster).
 
 For rollback, quiesce guests, repeat the stop checks and shut down normally. Disconnect both
 replacement disks. Boot the intact original mirror with the same OSDs. Verify quorum, identities,
