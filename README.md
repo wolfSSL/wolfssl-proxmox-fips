@@ -27,12 +27,11 @@ Clustering nodes with local storage is shared-nothing clustering, distinct from 
 dm-crypt is used by both the local LUKS deployment and Ceph's OSDs, but they are separate deployment
 paths.
 
-For experimental encrypted host root on a Ceph node, start with
-[Experimental encrypted ZFS root](docs/_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md).
-This separate evaluation path requires temporary provisioning media, a new final
-boot mirror, external key custody and an authenticated experimental package
-delivery. It does not change the ordinary guest-storage choices or qualified
-root layouts below.
+To evaluate encrypted host root with Ceph, choose
+[fresh provisioning](docs/_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md)
+or [migration from an installer ZFS boot mirror](docs/_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
+Both require temporary boot media, replacement boot disks, external key custody
+and the signed FIPS Ready evaluation packages.
 
 ## Reading order
 
