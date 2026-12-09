@@ -43,7 +43,8 @@ python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
 ```
 
 Use a node clock set from your site's trusted time source. Acquire a current replacement
-bundle if its signed expiry has passed. For archive key rotation, confirm the new fingerprint
+bundle if its signed expiry has passed. The expiry is within 30 days of the input cutoff.
+For archive key rotation, confirm the new fingerprint
 and the precise release digest through wolfSSL before importing. Repeat this check if the
 kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
 on both sides of the air gap.
@@ -90,6 +91,9 @@ form the new all-wolfSSL Proxmox cluster and use the encrypted OSD and RBD porti
 the Tentacle packages. Confirm that encryption and storage checks pass before placing guests
 on either profile.
 
+Restrict installer-created storage to the content permitted by the profile. Disable
+unused unencrypted guest disks and backup destinations before running the node verifier.
+
 ## Update a node
 
 Use only a release that lists the installed release and package inventory as a supported
@@ -124,10 +128,11 @@ must be clear before normal package maintenance or reboot. If resume stops, reta
 and use the recovery procedure for the release.
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
-wolfSSL kernel with its matching modules. Use the predecessor kernel to restore console access
-and repair the intended release. Check the running kernel and storage before returning guests
-to service. A boot with a stock kernel is an administration path. Keep encrypted guest
-storage and workloads stopped when its required modules are unavailable.
+wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,
+select the entry for the recorded prior kernel. Use that boot to restore console access
+and repair the intended release. After repair, boot the intended kernel and check storage
+before returning guests to service. A boot with a stock kernel is an administration path.
+Keep encrypted guest storage and workloads stopped when its required modules are unavailable.
 
 If the system cannot reach the installed boot menu or neither trusted kernel can boot the
 host, use the off-node recovery procedure in the release notice. Retain the guest storage and
