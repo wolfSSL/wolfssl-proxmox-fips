@@ -46,7 +46,9 @@ python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
 ```
 
 Use a node clock set from your site's trusted time source. Acquire a current replacement
-bundle if its signed expiry has passed. The expiry is within 30 days of the input cutoff.
+bundle if its signed expiry has passed and no package operation is pending. For an expired
+pending release, follow [Recover a failed maintenance operation](#recover-a-failed-maintenance-operation).
+The expiry is within 30 days of the input cutoff.
 For archive key rotation, confirm the new fingerprint
 and the precise release digest through wolfSSL before importing. Repeat this check if the
 kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
@@ -160,9 +162,20 @@ retained pending bundle and resume it from its local directory.
 python3 '<release-directory>/repo/tools/offline.py' resume
 ```
 
+If the pending release has expired, use an approved installer with expired-transaction
+recovery. Confirm its digest through the wolfSSL release channel and follow the
+[archive verification and extraction steps](#acquire-and-verify-the-bundle) through
+`tar -xf`. Run the verified recovery client directly from that extraction directory.
+It authenticates the original staged release and resumes the pending operation.
+
+```sh
+python3 "$transfer_dir/tools/offline.py" resume
+```
+
 A package operation can make changes before stopping. Resume must finish and `dpkg --audit`
-must be clear before normal package maintenance or reboot. If resume stops, retain the logs
-and use the recovery procedure for the release.
+must be clear before normal package maintenance or reboot. Apply an approved current release
+after recovering an expired release. If resume stops, retain the logs and use the recovery
+procedure for the release.
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
 wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,

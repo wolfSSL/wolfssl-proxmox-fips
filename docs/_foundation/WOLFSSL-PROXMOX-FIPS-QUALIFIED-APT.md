@@ -100,7 +100,9 @@ python3 '<release-directory>/repo/tools/offline.py' resume
 dpkg --audit
 ```
 
-Require a successful resume and clear dpkg audit before continuing. Use the
-[boot recovery procedure](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
-if the host cannot start. Keep a verified copy of the previous boot disk, firmware trust and
-storage keys so you can recover independently of package repository access.
+Require a successful resume and clear dpkg audit before continuing. Follow the
+[recovery procedure](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
+if the pending release has expired or the host cannot start. For an expired pending
+release, keep access to its original signed HTTPS repository and the credentials
+required by its channel. Keep a verified copy of the previous boot disk, firmware
+trust and storage keys so you can recover independently of package repository access.
