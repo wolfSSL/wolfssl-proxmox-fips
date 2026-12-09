@@ -25,6 +25,13 @@ Start with a fresh Proxmox VE 9.2 installation on amd64, updated from the approp
 The [Proxmox installation guide](https://pve.proxmox.com/pve-docs/chapter-pve-installation.html)
 covers the base installation. Run commands as root on the node unless labeled otherwise.
 
+Verify the base repositories with `apt-get -o APT::Update::Error-Mode=any update` before
+adding the wolfSSL repository. On nodes without a Proxmox subscription, use the
+appropriate `pve-no-subscription` repository and disable inaccessible Proxmox Enterprise
+entries in **Node > Updates > Repositories**. Check both the PVE and Ceph entries.
+A stock node can have the Ceph Enterprise entry enabled even when its guest storage is ZFS
+or when no guest storage has been configured. Keep the applicable Debian repositories enabled.
+
 Have console access throughout installation and the first reboot. Use separate data storage
 for encrypted guest disks. An ext4/LVM root keeps storage-encryption recovery separate from
 booting the host. Public FIPS Ready Ceph nodes can instead follow the
