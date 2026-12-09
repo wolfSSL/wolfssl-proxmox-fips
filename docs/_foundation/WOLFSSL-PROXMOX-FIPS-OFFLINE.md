@@ -52,6 +52,14 @@ and the precise release digest through wolfSSL before importing. Repeat this che
 kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
 on both sides of the air gap.
 
+## Prepare SSH access
+
+If you administer the node over SSH, authorize an ECDSA or RSA management key and test a
+new connection before applying the release. Follow the [Foundation SSH procedure](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
+The package transaction can restart SSH and the packaged configuration requires a supported
+key. Keep console access through the first reboot and verify the node's host-key fingerprint
+at the console if the SSH client reports a change.
+
 ## Prepare Secure Boot
 
 If Secure Boot is enabled, use the signed Proxmox shim and GRUB path. Compare the certificate
