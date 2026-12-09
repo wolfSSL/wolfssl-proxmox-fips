@@ -310,8 +310,10 @@ and investigate failures or checksum reports not explained by that stock behavio
 
 ## 5. Change a Ready Foundation node to licensed v5
 
-Use this procedure on an unused standalone node that completed Installation with FIPS Ready,
-before creating storage, configuring guests or forming or joining a cluster. Obtain licensed
+Use this procedure on an unused standalone node installed from the earlier FIPS Ready
+`pve9` APT source. For a node enrolled in a qualified release, contact wolfSSL for a
+procedure for that release. Complete the change before creating storage, configuring
+guests or forming or joining a cluster. Obtain licensed
 repository access and the applicable module documentation from wolfSSL first. Keep console
 access and the ECDSA or RSA SSH key tested during Installation.
 
@@ -395,8 +397,10 @@ putting the node into service. The Ready kernel remains available as a fallback.
 
 ## 6. Return an unused Foundation node to stock
 
-This procedure applies only to an unused standalone Foundation node on amd64, with GRUB
-and no ESPs managed by `proxmox-boot-tool`. It excludes nodes with `wolfssl-fips-pve-nfs`
+This procedure applies to an unused standalone Foundation node installed from the earlier
+`pve9` APT source on amd64, with GRUB and no ESPs managed by `proxmox-boot-tool`. For a node
+enrolled in a qualified release, contact wolfSSL for a procedure for that release. It excludes
+nodes with `wolfssl-fips-pve-nfs`
 installed. The node must have no guests, cluster membership,
 configured Ceph or ZFS storage, LUKS devices or encrypted mappings, unlock instances, or custom
 NSS/wolfPKCS11 databases. Installer-created unencrypted root and local storage may remain.
