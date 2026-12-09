@@ -46,11 +46,22 @@ python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
 ```
 
 Use a node clock set from your site's trusted time source. Acquire a current replacement
-bundle if its signed expiry has passed. The expiry is within 30 days of the input cutoff.
+bundle if its signed expiry has passed and no package operation is pending. For an expired
+pending release, follow [Recover a failed maintenance operation](#recover-a-failed-maintenance-operation).
+The expiry is within 30 days of the input cutoff.
 For archive key rotation, confirm the new fingerprint
 and the precise release digest through wolfSSL before importing. Repeat this check if the
 kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
 on both sides of the air gap.
+
+## Prepare SSH access
+
+Installing OpenSSH restarts the service during apply. The packaged SSH configuration
+rejects Ed25519 user keys. If you use SSH, authorize an ECDSA or RSA key for each
+administrative account and test a new connection before applying the release. Run the
+[Foundation SSH procedure](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access)
+from a management host that can reach the node inside the disconnected network. Keep
+console access through the reboot after apply and until the new SSH login succeeds.
 
 ## Prepare Secure Boot
 
@@ -62,11 +73,22 @@ sha256sum '<release-directory>/repo/kernel-signing.der'
 mokutil --test-key '<release-directory>/repo/kernel-signing.der'
 ```
 
-If the certificate is absent, queue enrollment with
-`mokutil --import '<release-directory>/repo/kernel-signing.der'`, reboot into the stock
-boot path and confirm enrollment at the console. Require `is already enrolled` or
-`is already in db` on the next check. See [Foundation Secure Boot](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
-for the trust and console requirements.
+If the certificate is absent, print the fingerprint shown by the enrollment menu and
+queue the certificate. Use a one-time enrollment password.
+
+```sh
+openssl x509 -inform DER -in '<release-directory>/repo/kernel-signing.der' -noout -fingerprint -sha1
+mokutil --timeout -1
+mokutil --import '<release-directory>/repo/kernel-signing.der'
+```
+
+Reboot before applying packages. At the console, choose **Enroll MOK** in
+**Perform MOK management**. View the certificate and compare its fingerprint with the
+one you printed. Select **Continue** and **Yes**, enter the enrollment password, then
+select **Reboot**. Boot the stock Proxmox kernel on a new node or the active trusted
+wolfSSL kernel on a managed node. Run `mokutil --test-key` again with the bundled
+certificate path. Require `is already enrolled` or `is already in db` before applying
+the release.
 
 ## Apply the release
 
@@ -94,6 +116,19 @@ Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check
 with `mokutil --sb-state` when enabled and kernel FIPS mode with
 `cat /proc/sys/crypto/fips_enabled`. Before creating encrypted storage, check the kernel,
 provider, SSH and management services as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
+
+If you use SSH, open a new connection with the management key you tested before apply.
+If the client reports a changed or unknown host key, read the ECDSA or RSA fingerprint
+at the node console.
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
+ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
+```
+
+If the client refuses the connection because of a changed host key, run `ssh-keygen -R '<node>'`
+on the management host using the entry shown by the client, then reconnect. Accept the offered
+host key only if its fingerprint matches the console output for that key type.
 
 On a new node, follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
@@ -138,9 +173,24 @@ retained pending bundle and resume it from its local directory.
 python3 '<release-directory>/repo/tools/offline.py' resume
 ```
 
+If the pending release has expired, use an approved installer with expired-transaction
+recovery. Confirm its digest through the wolfSSL release channel. Follow the
+[archive verification and extraction steps](#acquire-and-verify-the-bundle) through `tar -xf`
+using the recovery installer archive. Transfer it across the air gap for a disconnected
+node. Use the extraction directory as `<installer-directory>` and run the verified client
+from there. It authenticates the original staged release and resumes the pending operation.
+
+```sh
+python3 '<installer-directory>/tools/offline.py' resume
+```
+
+If the recovery client reports expiry before any observed package changes, retain the
+pending release, journal and logs and contact wolfSSL for recovery.
+
 A package operation can make changes before stopping. Resume must finish and `dpkg --audit`
-must be clear before normal package maintenance or reboot. If resume stops, retain the logs
-and use the recovery procedure for the release.
+must be clear before normal package maintenance or reboot. Apply an approved current release
+after recovering an expired release. If resume stops, retain the logs and use the recovery
+procedure for the release.
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
 wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,

@@ -71,7 +71,8 @@ to receive new package versions.
 
 Reboot and check the kernel against `expected_kernel` in the release metadata. Complete
 [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify). Keep the
-console available and confirm the ECDSA or RSA host key if SSH reports a change.
+console available and confirm the ECDSA or RSA fingerprint if SSH reports a changed or
+unknown host key. Use the [host-key verification steps](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#apply-the-release).
 
 On a new node, configure and verify encrypted guest storage with [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 or the [encrypted OSD and RBD procedure](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds).
@@ -100,7 +101,9 @@ python3 '<release-directory>/repo/tools/offline.py' resume
 dpkg --audit
 ```
 
-Require a successful resume and clear dpkg audit before continuing. Use the
-[boot recovery procedure](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
-if the host cannot start. Keep a verified copy of the previous boot disk, firmware trust and
-storage keys so you can recover independently of package repository access.
+Require a successful resume and clear dpkg audit before continuing. Follow the
+[recovery procedure](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
+if the pending release has expired or the host cannot start. For an expired pending
+release, keep access to its original signed HTTPS repository and the credentials
+required by its channel. Keep a verified copy of the previous boot disk, firmware
+trust and storage keys so you can recover independently of package repository access.
