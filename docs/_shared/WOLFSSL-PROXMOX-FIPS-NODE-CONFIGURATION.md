@@ -413,12 +413,22 @@ require review. The helper checks common NSS locations but cannot discover arbit
 application database paths; confirm that no custom data exists before proceeding.
 
 Keep console access throughout both reboots. Keep the ordinary Debian and Proxmox sources
-enabled and authenticated. Install the removal helper from the selected wolfSSL source:
+enabled and authenticated. Refresh APT and install the removal helper from the selected wolfSSL
+source. Use the first command block on a node without the ZFS preference package:
 
 ```sh
 apt update
 apt install wolfssl-fips-pve-apt
 dpkg-query -W wolfssl-fips-pve-apt
+```
+
+If the node has the ZFS preference package, refresh APT and install both preference packages
+in one transaction. Verify that their versions match:
+
+```sh
+apt update
+apt install wolfssl-fips-pve-apt wolfssl-fips-pve-apt-zfs
+dpkg-query -W wolfssl-fips-pve-apt wolfssl-fips-pve-apt-zfs
 ```
 
 Require version `1.0.20-1` or later on nodes with a dated wolfCRNG kernel or the stock
