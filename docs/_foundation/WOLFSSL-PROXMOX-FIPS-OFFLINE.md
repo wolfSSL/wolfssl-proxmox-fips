@@ -80,6 +80,11 @@ The tool validates the starting package inventory and selects the signed package
 and preferences. APT uses the local release after the transfer media is removed. Keep the
 release directory on the node and keep a verified copy off-node.
 
+Use the offline bundle tool to select releases. The Proxmox repository panel displays files
+from the standard APT directories. Check the sources used for actual package operations with
+`apt-get indextargets --format '$(URI)'`. The active entries are local files from the
+selected release directory.
+
 Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check Secure Boot
 with `mokutil --sb-state` when enabled, kernel FIPS mode with
 `cat /proc/sys/crypto/fips_enabled`, and run `wolfssl-fips-pve-verify`.
