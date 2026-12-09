@@ -1,0 +1,112 @@
+# Adopt qualified wolfSSL ZFS guest storage on an existing node
+
+Use this procedure when the signed release notice lists existing-node ZFS adoption for your
+starting state. It applies to a standalone Proxmox VE 9.3.1 amd64 node with an ext4/LVM host
+root and a separate ZFS data pool. Use the Ready or licensed v5 release for that node.
+
+The source guest datasets can be unencrypted or use stock AES-256-GCM with a raw key file.
+The procedure retains the installed host, moves guest data to a new wolfSSL encryption root,
+and keeps the storage IDs and guest configurations. Allow downtime for guest shutdown, data
+movement, and reboot. Run as root on the Proxmox node. Substitute your own values for the
+placeholders below.
+
+## Confirm the starting state
+
+Keep verified off-node guest backups, a copy of the node configuration, and all existing
+encryption keys. Record one application or data check for each guest. Check all configured
+VM disks and container volumes, including cloud-init and separate mount-point volumes.
+Record the full entries for the affected storage IDs in `/etc/pve/storage.cfg`.
+
+The source and destination must be separate dataset trees on an unencrypted pool root. This
+procedure covers guest volumes and filesystems directly inside one source dataset, with
+independent snapshots. Check for clone origins, additional encryption roots, replication
+jobs, and guest disks on other storage before proceeding. Arrange a migration procedure
+for any of those dependencies before changing the affected storage.
+
+```sh
+zpool status <pool>
+zfs list -t filesystem,volume,snapshot -r <source-root>
+zfs get -r encryption,encryptionroot,origin,refquota,refreservation <source-root>
+pvesm status
+```
+
+Check that the pool can hold a second copy while retaining the source. Account for zvol
+reservations, every transferred snapshot, and free space for ordinary operation. If using
+`zfs send -nP` to estimate streams, account separately for destination reservations and
+operational headroom. Stop if the destination root or key path already exists.
+
+## Preflight and install the signed packages
+
+Obtain the signed release notice and follow the authentication, extraction, and import
+steps for your transport. [Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
+[HTTPS installer](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
+
+Run the imported tool's preflight before taking the guests down. For offline media run:
+
+```sh
+python3 <imported-repo>/tools/offline.py preflight <imported-repo> --signer <archive-fingerprint>
+```
+
+Add `--online` for the HTTPS installer. Review any reported package version or storage profile
+incompatibility before proceeding. Recheck the package plan if the installed packages change.
+Let any APT or Proxmox repository refresh finish before applying the installer. If the
+installer reports a held APT lock before starting the transaction, retry after the task ends.
+Follow the selected installer guide for SSH preparation, Secure Boot enrollment, package
+application, and reboot. Shut down the guests before applying packages and keep them stopped
+until the storage switch. If guests have automatic startup, arrange to keep them stopped
+during the maintenance reboot or shut them down again before taking a cutover snapshot.
+
+Verify that the expected kernel and wolfZFS module are active, the data pool is online, and
+the source key is loaded if required:
+
+```sh
+uname -r
+modinfo -n zfs
+zpool status <pool>
+zfs get -H encryption,encryptionroot,keystatus <source-root>
+```
+
+## Move the data and switch the storage IDs
+
+Create the new AES-256-GCM root and set up its fail-closed boot unlock. Keep a protected
+off-node copy of the new raw key and verify you can read it before changing the storage
+definitions. [Create and unlock an encrypted wolfZFS dataset](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md#3-create-the-encrypted-dataset-and-boot-unlock)
+
+Confirm every affected guest is stopped. Take one final recursive snapshot on the source.
+For each direct child filesystem or volume, identify its oldest snapshot and replicate
+through its final snapshot. Keep the destination child name identical to the source child
+name. Use non-raw streams so the received datasets inherit the destination encryption root.
+For a child with one snapshot, use only the first send.
+
+```sh
+zfs snapshot -r <source-root>@adoption-cutover
+zfs list -H -t snapshot -d 1 -s createtxg -o name <source-child>
+zfs send <source-child>@<oldest-snapshot> | zfs receive -u <destination-child>
+zfs send -I <source-child>@<oldest-snapshot> <source-child>@adoption-cutover \
+  | zfs receive -u <destination-child>
+```
+
+Verify the required snapshots on the destination. Compare each snapshot GUID with its source
+and require the new encryption root on every received dataset. Reapply recorded filesystem
+quotas and required mount properties, verify zvol sizes and reservations, then mount the
+destination filesystems. Verify any files that also move outside the Proxmox guest volumes.
+Compare the source and destination before removing any source data.
+
+Keep a copy of `/etc/pve/storage.cfg` before switching storage. Re-register each affected
+storage ID with the same name, content and applicable options, pointing it at the new pool
+dataset or directory. If registration fails, restore the saved storage configuration while
+the guests remain stopped and check the original storage. Confirm that Proxmox resolves
+every existing guest volume under its original storage ID and that the guest configurations
+match the recorded copies.
+
+## Verify reboot and data access
+
+Reboot and verify the new root unlocks, the storage is active, and any directory storage is
+mounted from the intended destination. Start the guests and repeat the application and
+data checks. Verify a backup and restore before retiring the source datasets and keys.
+
+If the root does not unlock, leave the guests stopped. Restore the protected raw key to
+its configured path with owner-only permissions. Check the unlock service and confirm the
+expected datasets are mounted before starting guests. The retained source is a rollback
+point for the storage switch until the guests write to the destination. After new writes,
+use a verified backup or reconcile those changes before reverting.
