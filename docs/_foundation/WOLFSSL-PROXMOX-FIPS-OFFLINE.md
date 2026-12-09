@@ -82,11 +82,13 @@ mokutil --timeout -1
 mokutil --import '<release-directory>/repo/kernel-signing.der'
 ```
 
-Reboot into the stock boot path before applying packages. At the console, choose
-**Enroll MOK** in **Perform MOK management**. View the certificate and compare its fingerprint
-with the one you printed. Select **Continue** and **Yes**, enter the enrollment password,
-then select **Reboot**. Run `mokutil --test-key` again with the bundled certificate path.
-Require `is already enrolled` or `is already in db` before applying the release.
+Reboot before applying packages. At the console, choose **Enroll MOK** in
+**Perform MOK management**. View the certificate and compare its fingerprint with the
+one you printed. Select **Continue** and **Yes**, enter the enrollment password, then
+select **Reboot**. Boot the stock Proxmox kernel on a new node or the active trusted
+wolfSSL kernel on a managed node. Run `mokutil --test-key` again with the bundled
+certificate path. Require `is already enrolled` or `is already in db` before applying
+the release.
 
 ## Apply the release
 
