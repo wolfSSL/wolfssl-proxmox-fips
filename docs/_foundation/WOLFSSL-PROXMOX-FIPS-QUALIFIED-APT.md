@@ -65,6 +65,10 @@ also displays source files from the standard APT directories. Use `apt-get index
 check the active view and `apt-cache policy` to check candidates. The release supplies the
 effective package preferences. Earlier sources and pins remain on disk outside the active view.
 
+Ordinary APT and Proxmox refreshes use the active release's immutable package list. Follow
+your wolfSSL release channel for security and maintenance notices, and apply the signed successor
+to receive new package versions.
+
 Reboot and check the kernel against `expected_kernel` in the release metadata. Complete
 [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify). Keep the
 console available and confirm the ECDSA or RSA host key if SSH reports a change.
