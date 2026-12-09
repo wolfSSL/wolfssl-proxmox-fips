@@ -117,9 +117,10 @@ notice. Transfer and apply the replacement bundle using the same steps.
 
 ## Recover a failed maintenance operation
 
-Keep a verified copy of the active and previous bundles, a trusted Proxmox installer, node
-configuration, storage keys and guest backups off-node. Record the release IDs and the exact
-running kernels before updating.
+Keep a verified copy of the active and previous bundles, node configuration, storage keys
+and guest backups off-node. Keep an off-node boot-disk backup that includes the disk layout,
+EFI system partition, and LVM root. Record the release IDs and the exact running kernels
+before updating. Retain the firmware trust configuration needed to boot the restored disk.
 
 For a broken package transaction on a bootable node, stop package writers. Authenticate the
 retained pending bundle and resume it from its local directory.
@@ -140,7 +141,17 @@ before returning guests to service. A boot with a stock kernel is an administrat
 Keep encrypted guest storage and workloads stopped when its required modules are unavailable.
 
 If the system cannot reach the installed boot menu or neither trusted kernel can boot the
-host, use the off-node recovery procedure in the release notice. Retain the guest storage and
-the cluster node identity during host repair. Use the matching release and restored storage
-keys before accessing the encrypted storage. Verify recovery by reading known guest data and
-confirming new writes persist after reboot.
+host, recover the boot disk from its off-node copy using the restore method qualified for
+your platform. Preserve the guest storage and retain its keys separately. On Ceph, confirm
+the surviving nodes have quorum and restore one node at a time.
+
+1. Verify the boot-disk backup against the recorded checksum and confirm the disk it will
+   replace. Disconnect the failed boot disk before starting the restored copy.
+2. Restore the boot disk and its firmware trust configuration. Keep the original encrypted
+   guest disks attached. For a cluster member, preserve its node identity and network
+   configuration.
+3. Boot the restored node and verify the recorded kernel, Secure Boot, and active local
+   release. On Ceph, check that the original OSDs return and the cluster is healthy. On ZFS,
+   verify pool import, dataset key availability and the configured unlock service.
+4. Read known guest data and confirm a new write persists across reboot. Apply any needed
+   release transition listed for the recovered state before restoring normal service.
