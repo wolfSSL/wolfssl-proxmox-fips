@@ -1,0 +1,136 @@
+# Install and maintain Proxmox VE offline
+
+Use an approved offline bundle on a stock amd64 Proxmox VE 9.3.1 node installed from
+`proxmox-ve_9.3-1.iso` with an ext4 host root on LVM. Choose the release for your wolfSSL
+channel and storage profile. The ZFS profile uses encrypted local guest storage. The Ceph
+profile uses a new three-node Tentacle cluster, encrypted OSDs and replicated RBD storage.
+
+FIPS Ready is for evaluation. For licensed FIPS v5, confirm the applicable module versions,
+approved services and operating environment with wolfSSL. Obtain licensed artifacts through
+the authorized delivery channel.
+
+## Acquire and verify the bundle
+
+On a connected workstation, download the bundle named in the release notice. Record its
+approved SHA-256 and OpenPGP archive signer fingerprint through the wolfSSL release channel.
+Transfer the bundle, digest and fingerprint using your site's transfer procedure. The
+workstation needs only a browser and any site-required file verification tools.
+
+Run the following commands as root on the disconnected PVE node. Use `<bundle.tar>` for the
+transferred archive and `<approved-fingerprint>` for the signer confirmed above. Check the
+archive digest against the independent release notice before extracting or running its tools.
+
+```sh
+sha256sum '<bundle.tar>'
+mkdir -p /var/tmp/wolfssl-bundle
+tar -xf '<bundle.tar>' -C /var/tmp/wolfssl-bundle
+python3 /var/tmp/wolfssl-bundle/tools/offline.py import /var/tmp/wolfssl-bundle \
+    --signer '<approved-fingerprint>'
+```
+
+The import checks the signed file manifest, APT metadata and policy. It prints the durable
+directory for the release. In the following commands, use that directory as
+`<release-directory>`. Read its [release metadata](#review-the-release-metadata).
+
+## Review the release metadata
+
+Read `<release-directory>/repo/release.json` for the channel, storage profile, release ID,
+expected boot kernel, starting states, input cutoff, advisory list and expiry. Confirm that
+the node's package inventory matches a starting state listed for this release.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
+```
+
+Use a node clock set from your site's trusted time source. Acquire a current replacement
+bundle if its signed expiry has passed. For archive key rotation, confirm the new fingerprint
+and the precise release digest through wolfSSL before importing. Repeat this check if the
+kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
+on both sides of the air gap.
+
+## Prepare Secure Boot
+
+If Secure Boot is enabled, use the signed Proxmox shim and GRUB path. Compare the certificate
+digest with the approved release notice and check the enrolled certificate.
+
+```sh
+sha256sum '<release-directory>/repo/kernel-signing.der'
+mokutil --test-key '<release-directory>/repo/kernel-signing.der'
+```
+
+If the certificate is absent, queue enrollment with
+`mokutil --import '<release-directory>/repo/kernel-signing.der'`, reboot into the stock
+boot path and confirm enrollment at the console. Require `is already enrolled` or
+`is already in db` on the next check. See [Foundation Secure Boot](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
+for the trust and console requirements.
+
+## Apply the release
+
+Use the node console. Close package management sessions, stop concurrent package writers and
+wait for any active APT or dpkg operation to finish. Schedule a reboot and verify console
+access before applying the release.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \
+    --signer '<approved-fingerprint>'
+```
+
+The tool validates the starting package inventory and selects the signed package repository
+and preferences. APT uses the local release after the transfer media is removed. Keep the
+release directory on the node and keep a verified copy off-node.
+
+Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check Secure Boot
+with `mokutil --sb-state` when enabled, kernel FIPS mode with
+`cat /proc/sys/crypto/fips_enabled`, and run `wolfssl-fips-pve-verify`.
+
+Follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
+for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
+form the new all-wolfSSL Proxmox cluster and use the encrypted OSD and RBD portions of
+[Ceph Deployment](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md). The offline bundle supplies
+the Tentacle packages. Confirm that encryption and storage checks pass before placing guests
+on either profile.
+
+## Update a node
+
+Use only a release that lists the installed release and package inventory as a supported
+starting state. Use the same channel and storage profile. Back up node configuration and
+guests, verify an off-node restore, and retain the previous trusted kernel and its modules.
+On Ceph, follow the [cluster maintenance checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
+and update one node at a time. Verify quorum and redundancy before proceeding to the next node.
+
+Repeat the verification, import and apply steps for the new release. Reboot and repeat the
+kernel and verifier checks. Confirm that encrypted storage unlocks, the expected storage is
+available and a test guest can read existing data and persist a new write.
+
+Use the approved release channel on the connected side to receive update and urgent security
+notices. Review the advisory IDs, superseded releases, cutoff and supported transition in each
+notice. Transfer and apply the replacement bundle using the same steps.
+
+## Recover a failed maintenance operation
+
+Keep a verified copy of the active and previous bundles, a trusted Proxmox installer, node
+configuration, storage keys and guest backups off-node. Record the release IDs and the exact
+running kernels before updating.
+
+For a broken package transaction on a bootable node, stop package writers. Authenticate the
+retained pending bundle and resume it from its local directory.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' resume
+```
+
+A package operation can make changes before stopping. Resume must finish and `dpkg --audit`
+must be clear before normal package maintenance or reboot. If resume stops, retain the logs
+and use the recovery procedure for the release.
+
+If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
+wolfSSL kernel with its matching modules. Use the predecessor kernel to restore console access
+and repair the intended release. Check the running kernel and storage before returning guests
+to service. A boot with a stock kernel is an administration path. Keep encrypted guest
+storage and workloads stopped when its required modules are unavailable.
+
+If the system cannot reach the installed boot menu or neither trusted kernel can boot the
+host, use the off-node recovery procedure in the release notice. Retain the guest storage and
+the cluster node identity during host repair. Use the matching release and restored storage
+keys before accessing the encrypted storage. Verify recovery by reading known guest data and
+confirming new writes persist after reboot.
