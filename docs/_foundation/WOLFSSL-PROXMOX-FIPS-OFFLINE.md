@@ -15,7 +15,9 @@ the authorized delivery channel.
 
 On a connected workstation, download the bundle named in the release notice. Record its
 approved SHA-256 and OpenPGP archive signer fingerprint through the wolfSSL release channel.
-Transfer the bundle, digest and fingerprint using your site's transfer procedure. The
+Check the expiry in the signed release notice before starting your site's transfer
+procedure. Allow time to approve the transfer, import the bundle and complete the package
+operation before that UTC deadline. Transfer the bundle, digest and fingerprint. The
 workstation needs only a browser and any site-required file verification tools.
 
 Run the following commands as root on the disconnected PVE node. Use `<bundle.tar>` for the
