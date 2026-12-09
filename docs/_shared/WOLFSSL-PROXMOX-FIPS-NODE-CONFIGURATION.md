@@ -15,6 +15,13 @@ root; do not remove its protected integration package or disable root policy.
 
 ## 1. Update the installed packages
 
+For a qualified PVE 9.3.1 node, use the successor procedure for its
+[online APT repository](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#update-and-recover)
+or [offline bundle](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#update-a-node). The
+release-specific procedure also covers recovery. Channel changes and return to stock
+require a procedure qualified for the installed release. The package update commands below
+apply to the earlier APT procedure.
+
 Plan a maintenance window and confirm that backups and encryption keys are available.
 On a cluster, follow the [Cluster guide](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 and update one node at a time, preserving quorum and storage availability.
@@ -303,8 +310,10 @@ and investigate failures or checksum reports not explained by that stock behavio
 
 ## 5. Change a Ready Foundation node to licensed v5
 
-Use this procedure on an unused standalone node that completed Installation with FIPS Ready,
-before creating storage, configuring guests or forming or joining a cluster. Obtain licensed
+Use this procedure on an unused standalone node installed from the earlier FIPS Ready
+`pve9` APT source. For a node enrolled in a qualified release, contact wolfSSL for a
+procedure for that release. Complete the change before creating storage, configuring
+guests or forming or joining a cluster. Obtain licensed
 repository access and the applicable module documentation from wolfSSL first. Keep console
 access and the ECDSA or RSA SSH key tested during Installation.
 
@@ -388,8 +397,10 @@ putting the node into service. The Ready kernel remains available as a fallback.
 
 ## 6. Return an unused Foundation node to stock
 
-This procedure applies only to an unused standalone Foundation node on amd64, with GRUB
-and no ESPs managed by `proxmox-boot-tool`. It excludes nodes with `wolfssl-fips-pve-nfs`
+This procedure applies to an unused standalone Foundation node installed from the earlier
+`pve9` APT source on amd64, with GRUB and no ESPs managed by `proxmox-boot-tool`. For a node
+enrolled in a qualified release, contact wolfSSL for a procedure for that release. It excludes
+nodes with `wolfssl-fips-pve-nfs`
 installed. The node must have no guests, cluster membership,
 configured Ceph or ZFS storage, LUKS devices or encrypted mappings, unlock instances, or custom
 NSS/wolfPKCS11 databases. Installer-created unencrypted root and local storage may remain.
@@ -402,7 +413,8 @@ require review. The helper checks common NSS locations but cannot discover arbit
 application database paths; confirm that no custom data exists before proceeding.
 
 Keep console access throughout both reboots. Keep the ordinary Debian and Proxmox sources
-enabled and authenticated. Install the removal helper from the selected wolfSSL source:
+enabled and authenticated. Refresh APT and install the removal helper from the selected wolfSSL
+source. Use the first command block on a node without the ZFS preference package:
 
 ```sh
 apt update
@@ -410,7 +422,18 @@ apt install wolfssl-fips-pve-apt
 dpkg-query -W wolfssl-fips-pve-apt
 ```
 
-Require version `1.0.19-1` or later. Review the coordinated native replacement and removal plan:
+If the node has the ZFS preference package, refresh APT and install both preference packages
+in one transaction. Verify that their versions match:
+
+```sh
+apt update
+apt install wolfssl-fips-pve-apt wolfssl-fips-pve-apt-zfs
+dpkg-query -W wolfssl-fips-pve-apt wolfssl-fips-pve-apt-zfs
+```
+
+Require version `1.0.20-1` or later on nodes with a dated wolfCRNG kernel or the stock
+Proxmox Secure Boot preference. Other supported nodes require version `1.0.19-1` or later.
+Review the coordinated native replacement and removal plan:
 
 ```sh
 wolfssl-fips-pve-remove --plan

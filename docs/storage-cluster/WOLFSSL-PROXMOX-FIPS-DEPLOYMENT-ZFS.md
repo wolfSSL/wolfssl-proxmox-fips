@@ -6,9 +6,11 @@ ZFS dataset for guest volumes, with file-based boot unlock ordered before guest 
 
 ## 1. Requirements and encryption choices
 
-Use a fresh Foundation node with an ext4/LVM root and unused data disks. Foundation must have
-installed **both** `wolfssl-fips-pve-apt` and `wolfssl-fips-pve-apt-zfs` before replacing packages,
-selected `wolfssl-fips-pve-zfs`, and completed its reboot and verification. Do not install the
+Use a fresh Foundation node with an ext4/LVM root and unused data disks. For a qualified
+release, apply the ZFS profile through [online APT](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
+or the [offline bundle](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md). For the earlier APT
+procedure, Foundation installs both preference packages before replacing packages.
+Require `wolfssl-fips-pve-zfs` and a completed reboot and verification. Do not install the
 ZFS and Ceph storage metapackages together; they conflict. Read
 [Cluster planning](WOLFSSL-PROXMOX-FIPS-CLUSTER.md) before preparing cluster storage.
 

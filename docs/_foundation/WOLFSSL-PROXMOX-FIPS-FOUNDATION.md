@@ -13,12 +13,24 @@ Complete this guide on each node, then configure its storage with the ZFS, LUKS,
 For a cluster, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 before installing the first node.
 
+For a qualified PVE 9.3.1 release with Ceph or encrypted ZFS guest storage on an ext4/LVM
+root, follow the [online APT instructions](WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md) or
+[offline bundle instructions](WOLFSSL-PROXMOX-FIPS-OFFLINE.md) supplied with your release
+notice. The following repository and package commands apply to the earlier APT procedure.
+
 ## 1. Requirements and repository choice
 
 Start with a fresh Proxmox VE 9.2 installation on amd64, updated from the appropriate
 [Proxmox repositories](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_package_repositories).
 The [Proxmox installation guide](https://pve.proxmox.com/pve-docs/chapter-pve-installation.html)
 covers the base installation. Run commands as root on the node unless labeled otherwise.
+
+Verify the base repositories with `apt-get -o APT::Update::Error-Mode=any update` before
+adding the wolfSSL repository. On nodes without a Proxmox subscription, use the
+appropriate `pve-no-subscription` repository and disable inaccessible Proxmox Enterprise
+entries in **Node > Updates > Repositories**. Check both the PVE and Ceph entries.
+A stock node can have the Ceph Enterprise entry enabled even when its guest storage is ZFS
+or when no guest storage has been configured. Keep the applicable Debian repositories enabled.
 
 Have console access throughout installation and the first reboot. Use separate data storage
 for encrypted guest disks. An ext4/LVM root keeps storage-encryption recovery separate from
