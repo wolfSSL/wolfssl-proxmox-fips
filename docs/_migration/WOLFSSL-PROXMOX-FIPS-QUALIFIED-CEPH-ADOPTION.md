@@ -3,8 +3,10 @@
 Use this procedure when the signed release notice lists existing Ceph adoption for your
 starting state. It covers Proxmox VE 9.3.1 amd64 with ext4/LVM host roots and Tentacle
 20.2.5. Use the same Ready or licensed v5 release across the cluster. The starting
-cluster has three monitor and OSD hosts, replicated RBD guest storage, and an OSD device
-on each host. Stock unencrypted and stock LUKS-encrypted OSDs are replaced one host at
+cluster has three monitor and OSD hosts with synchronized clocks, replicated RBD guest
+storage, and one dedicated whole-device OSD on each host. This procedure covers RBD
+guests outside HA, with BlueStore data and metadata on each OSD device. Stock
+unencrypted and stock LUKS-encrypted OSDs are replaced one host at
 a time. The cluster retains its identity, guest storage and guest configuration.
 
 Keep current guest backups and cluster configuration off-node. Test a restore before
@@ -18,6 +20,8 @@ and OSD active. Require a host CRUSH failure domain, pool size 3, min_size 2, an
 usable space for recovery. Confirm a manager standby on another node. Identify each OSD
 and persistent backing device. Keep external clients and their credential owners in the
 maintenance plan and confirm the current monitor and service-key state.
+Require existing Ceph keys to use `aes256k` with no pending keys and Proxmox RBD storage
+to use `client.admin`.
 
 ```sh
 pvecm status
@@ -42,11 +46,15 @@ Add `--online` for the HTTPS installer. Resolve any package, held upgrade or pro
 diagnostic before taking an OSD out. Follow the selected installer guide to prepare SSH
 access, confirm the kernel certificate, and retain the verified installer for recovery.
 Let any APT or Proxmox repository refresh finish before applying packages on a node.
+If enrollment requires a reboot, enroll one node at a time and restore full redundancy
+before removing storage.
 
 ## Prepare mixed operation
 
 Set up mixed Corosync and Ceph operation before converting the first node. Follow
 [Corosync and mixed-cluster preparation](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#2-prepare-the-stock-ceph-cluster).
+Use a stock node for web and API login while the cluster has both package sets.
+Test migration SSH between the relevant nodes before evacuating guests.
 Use the actual msgr2 endpoints from `ceph mon dump`. For IPv4, put a comma-separated list
 of individual v2 addresses in the `[global]` `mon_host` setting in `/etc/pve/ceph.conf`.
 For example, for three monitors with one IPv4 address each:
@@ -61,19 +69,59 @@ non-active storage status as a stop condition.
 
 ## Convert one node at a time
 
-1. Check the cluster is healthy and evacuate the node's guests. Confirm the VMs,
-   containers, and every managed volume on the destination. [Guest evacuation and OSD removal](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#31-ceph-evacuate-guests-and-drain-osds)
-2. Mark the verified OSDs out, then stop them. Require every PG to remain active.
-   With two copies, a second host or OSD failure can interrupt access. Destroy only
-   the verified OSDs on the evacuated node. Recheck that every PG remains active.
-3. Apply the verified package selection using the selected installer guide. Confirm
-   the monitor stop check permits the reboot. Reboot and require the expected kernel
-   and active FIPS mode. Verify Corosync quorum, the monitor and manager services,
-   and administrative SSH before restoring capacity.
-4. Create the encrypted OSDs on the verified cleared devices. Check the LUKS header,
-   cipher and PBKDF2 keyslots. Require the OSDs up and in and wait for all PGs to be
-   `active+clean` with `HEALTH_OK`. Repeat the guest data checks before converting
-   another node. [Create and verify encrypted OSDs](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
+On the healthy cluster, migrate the node's RBD guests to another host. Confirm the
+VMs, containers and every managed volume are available on the destination.
+
+```sh
+qm migrate <vmid> <target-node> --online
+pct migrate <ctid> <target-node> --restart
+```
+
+Identify the evacuated node's OSD and match it to the recorded backing device.
+Require `ok_to_stop` and zero unsafe PGs before marking the OSD out and stopping it.
+Require the monitor stop check to preserve quorum.
+
+```sh
+ceph osd ls-tree "$(hostname)"
+ceph osd metadata <osd-id>
+ceph osd ok-to-stop <osd-id>
+ceph mon ok-to-stop "$(hostname)"
+ceph osd out <osd-id>
+systemctl stop ceph-osd@<osd-id>
+ceph osd tree down
+ceph pg stat
+```
+
+Wait for the OSD to report down and every PG to become active with at least two
+acting replicas. One more host or OSD failure can interrupt I/O during this window.
+Destroy the verified OSD on the evacuated node. This clears its backing device and
+lockbox credentials. Verify the device is empty. If the removed OSD still has an
+enabled `ceph-volume` activation unit, disable that unit before applying packages.
+
+```sh
+pveceph osd destroy <osd-id> --cleanup 1
+lsblk -o NAME,SIZE,TYPE,FSTYPE <osd-device>
+ceph osd ls-tree "$(hostname)"
+ceph pg stat
+```
+
+Recheck that every PG is active. Apply the imported package selection using the
+selected installer guide. Run `ceph mon ok-to-stop "$(hostname)"` before reboot.
+Require the expected kernel and active FIPS mode after reboot. Verify Corosync
+quorum, the monitor and manager services, and administrative SSH.
+
+On the existing cluster, create the encrypted OSD directly on the verified cleared
+device. Use the deployment guide's OSD header checks to confirm the cipher and
+PBKDF2 keyslots.
+[Encrypted OSD creation and header checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
+
+```sh
+pveceph osd create <osd-device> --encrypted 1
+ceph -s
+```
+
+Require the OSD up and in and all PGs `active+clean` with `HEALTH_OK`. Repeat the guest
+data checks before converting another node.
 
 If interrupted after OSD removal, preserve the two remaining replicas and keep the
 node out of further storage rotation. Use the installer recovery procedure for a
@@ -82,12 +130,18 @@ that node. The old OSD is no longer a rollback source after its device is cleare
 
 ## Require secure connections and verify guest access
 
-After all nodes complete and all placements are clean, require secure-only msgr2
-connections. Verify the monitor map, listeners and active RBD mapping options.
-Rotate Corosync and Ceph credentials in the documented order. Refresh every RBD
-client while the previous storage key remains valid. Confirm the new key works
-and the previous key is refused after committing the rotation.
-[Secure-only transition and key rotation](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#8-finalize-the-converted-ceph-cluster)
+After all nodes complete and all placements are clean, apply the secure-only settings
+and remove the v1 monitor endpoints one monitor at a time. Preserve the IPv4 `mon_host`
+format above. Use the RBD client checks for this cluster, including active RBD mapping
+options, and check the monitor map and listeners.
+[Require secure-only msgr2 connections](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#5-require-secure-connections-and-verify)
+
+Rotate the Corosync key and the deployed Ceph monitor, manager, bootstrap and crash
+keys. For the storage client key, update the admin and RBD storage keyrings as directed.
+Refresh every RBD client while both keys are valid. Require active RBD storage, healthy
+quorum and successful guest data checks. Confirm the new key works and the previous key
+is refused after committing the rotation.
+[Rotate Corosync and Ceph keys](WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#82-replace-the-corosync-key)
 
 Verify the guests can read and write their data. Confirm the intended storage IDs,
 configuration and workloads, and restore a backup into a test guest. Run

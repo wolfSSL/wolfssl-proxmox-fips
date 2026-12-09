@@ -17,9 +17,12 @@ encryption keys. Record one application or data check for each guest. Check all 
 VM disks and container volumes, including cloud-init and separate mount-point volumes.
 Record the full entries for the affected storage IDs in `/etc/pve/storage.cfg`.
 
-The source and destination must be separate dataset trees on an unencrypted pool root. This
+The source and destination must be separate dataset trees on an unencrypted pool root
+with `mountpoint=none`. This
 procedure covers guest volumes and filesystems directly inside one source dataset, with
-independent snapshots. Check for clone origins, additional encryption roots, replication
+independent snapshots. Require the source root itself to contain only the child mount
+points. Use a separate transfer plan for root-level files or root snapshot history.
+Check for clone origins, additional encryption roots, replication
 jobs, and guest disks on other storage before proceeding. Arrange a migration procedure
 for any of those dependencies before changing the affected storage.
 
@@ -57,28 +60,36 @@ until the storage switch. If guests have automatic startup, arrange to keep them
 during the maintenance reboot or shut them down again before taking a cutover snapshot.
 
 Verify that the expected kernel and wolfZFS module are active, the data pool is online, and
-the source key is loaded if required:
+the source key is loaded if required. Require FIPS state `1` and the kernel's
+`zfs using libwolfssl` message from the current boot.
 
 ```sh
 uname -r
-modinfo -n zfs
+zfs version
+cat /proc/sys/crypto/fips_enabled
+journalctl -k -b --no-pager | grep -i 'zfs using libwolfssl'
 zpool status <pool>
 zfs get -H encryption,encryptionroot,keystatus <source-root>
 ```
 
 ## Move the data and switch the storage IDs
 
-Create the new AES-256-GCM root and set up its fail-closed boot unlock. Keep a protected
-off-node copy of the new raw key and verify you can read it before changing the storage
-definitions. [Create and unlock an encrypted wolfZFS dataset](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md#3-create-the-encrypted-dataset-and-boot-unlock)
+Create the new AES-256-GCM root on the existing pool and set up its fail-closed boot unlock.
+In the deployment guide, use the key-generation commands and the `zfs create` and unlock
+steps with your existing pool and new dataset. Keep a protected off-node copy of the new
+raw key and verify you can read it before changing the storage definitions.
+[Create and unlock an encrypted wolfZFS dataset](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md#3-create-the-encrypted-dataset-and-boot-unlock)
 
-Confirm every affected guest is stopped. Take one final recursive snapshot on the source.
+Confirm every affected guest is stopped and pause all writers, backup and replication
+jobs that use the affected storage until the storage IDs have switched. Take one final
+recursive snapshot on the source. Use new, unoccupied mount paths for the destination.
 For each direct child filesystem or volume, identify its oldest snapshot and replicate
 through its final snapshot. Keep the destination child name identical to the source child
 name. Use non-raw streams so the received datasets inherit the destination encryption root.
 For a child with one snapshot, use only the first send.
 
 ```sh
+set -o pipefail
 zfs snapshot -r <source-root>@adoption-cutover
 zfs list -H -t snapshot -d 1 -s createtxg -o name <source-child>
 zfs send <source-child>@<oldest-snapshot> | zfs receive -u <destination-child>
@@ -94,8 +105,23 @@ Compare the source and destination before removing any source data.
 
 Keep a copy of `/etc/pve/storage.cfg` before switching storage. Re-register each affected
 storage ID with the same name, content and applicable options, pointing it at the new pool
-dataset or directory. If registration fails, restore the saved storage configuration while
-the guests remain stopped and check the original storage. Confirm that Proxmox resolves
+dataset or directory. The example covers a ZFS storage ID accepting images and containers
+and an ancillary directory ID accepting backups and ISO files. Include the previously
+recorded options for your storage. Require the specified directory to be mounted from
+the intended encrypted dataset.
+
+```sh
+cp /etc/pve/storage.cfg /root/storage.cfg.before-zfs-adoption
+findmnt --mountpoint <destination-mount>
+pvesm remove <zfs-storage-id>
+pvesm add zfspool <zfs-storage-id> --pool <destination-root> --content images,rootdir
+pvesm remove <directory-storage-id>
+pvesm add dir <directory-storage-id> --path <destination-mount> --content backup,iso --is_mountpoint 1
+pvesm status
+```
+
+If registration fails, restore the saved storage configuration while the guests remain
+stopped and check the original storage. Confirm that Proxmox resolves
 every existing guest volume under its original storage ID and that the guest configurations
 match the recorded copies.
 
@@ -110,3 +136,9 @@ its configured path with owner-only permissions. Check the unlock service and co
 expected datasets are mounted before starting guests. The retained source is a rollback
 point for the storage switch until the guests write to the destination. After new writes,
 use a verified backup or reconcile those changes before reverting.
+
+Use an encrypted off-node backup and verify restore before putting the new storage into
+service. Use the selected signed release path for subsequent maintenance.
+[Test backup and restore](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#4-test-backup-and-restore) ·
+[Offline updates](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#update-a-node) ·
+[HTTPS updates](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#update-and-recover)
