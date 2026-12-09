@@ -54,11 +54,12 @@ on both sides of the air gap.
 
 ## Prepare SSH access
 
-If you administer the node over SSH, authorize an ECDSA or RSA management key and test a
-new connection before applying the release. Follow the [Foundation SSH procedure](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
-The package transaction can restart SSH and the packaged configuration requires a supported
-key. Keep console access through the first reboot and verify the node's host-key fingerprint
-at the console if the SSH client reports a change.
+Installing OpenSSH restarts the service during apply. The packaged SSH configuration
+rejects Ed25519 user keys. If you use SSH, authorize an ECDSA or RSA key for each
+administrative account and test a new connection before applying the release. Run the
+[Foundation SSH procedure](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access)
+from a management host that can reach the node inside the disconnected network. Keep
+console access through the reboot after apply and until the new SSH login succeeds.
 
 ## Prepare Secure Boot
 
@@ -102,6 +103,19 @@ Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check
 with `mokutil --sb-state` when enabled and kernel FIPS mode with
 `cat /proc/sys/crypto/fips_enabled`. Before creating encrypted storage, check the kernel,
 provider, SSH and management services as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
+
+If you use SSH, open a new connection with the management key you tested before apply.
+If the client reports a changed host key, read the ECDSA or RSA fingerprint at the node
+console.
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
+ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
+```
+
+On the management host, run `ssh-keygen -R '<node>'` using the host name or address
+shown by the client. Reconnect and accept the offered host key only if its fingerprint
+matches the console output for that key type.
 
 On a new node, follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
