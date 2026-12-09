@@ -186,7 +186,9 @@ pct start <new-ctid>
 ```
 
 Inside each restored guest, repeat `sha256sum <known-file>` and compare it with the externally
-retained digest. Confirm the guest boots and its required application data is present.
+retained digest. For container checks, use a file on a mount point included in the backup.
+Proxmox's standard container exclusions omit the contents of `/tmp` and `/var/tmp`.
+Confirm the guest boots and its required application data is present.
 A successful task alone does not establish a usable restore. Preserve the tested key and
 backup until the recovery requirements are satisfied.
 
