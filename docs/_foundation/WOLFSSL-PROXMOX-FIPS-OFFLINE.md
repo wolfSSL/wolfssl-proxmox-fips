@@ -1,9 +1,11 @@
 # Install and maintain Proxmox VE offline
 
-Use an approved offline bundle on a stock amd64 Proxmox VE 9.3.1 node installed from
-`proxmox-ve_9.3-1.iso` with an ext4 host root on LVM. Choose the release for your wolfSSL
-channel and storage profile. The ZFS profile uses encrypted local guest storage. The Ceph
-profile uses a new three-node Tentacle cluster, encrypted OSDs and replicated RBD storage.
+Use an approved offline bundle on an amd64 Proxmox VE 9.3.1 node with an ext4 host root
+on LVM. Fresh installations start with `proxmox-ve_9.3-1.iso`. For an installed wolfSSL
+node, use a bundle that lists its installed inventory as a supported starting state.
+Choose the release for your wolfSSL channel and storage profile. The ZFS profile uses
+encrypted local guest storage. The Ceph profile uses encrypted OSDs and replicated RBD
+storage on a three-node Tentacle cluster.
 
 FIPS Ready is for evaluation. For licensed FIPS v5, confirm the applicable module versions,
 approved services and operating environment with wolfSSL. Obtain licensed artifacts through
@@ -17,14 +19,15 @@ Transfer the bundle, digest and fingerprint using your site's transfer procedure
 workstation needs only a browser and any site-required file verification tools.
 
 Run the following commands as root on the disconnected PVE node. Use `<bundle.tar>` for the
-transferred archive and `<approved-fingerprint>` for the signer confirmed above. Check the
-archive digest against the independent release notice before extracting or running its tools.
+transferred archive, `<approved-sha256>` for the digest from the release notice and
+`<approved-fingerprint>` for the signer confirmed above. Extract each release into a new
+directory, including when applying an update.
 
 ```sh
-sha256sum '<bundle.tar>'
-mkdir -p /var/tmp/wolfssl-bundle
-tar -xf '<bundle.tar>' -C /var/tmp/wolfssl-bundle
-python3 /var/tmp/wolfssl-bundle/tools/offline.py import /var/tmp/wolfssl-bundle \
+printf '%s  %s\n' '<approved-sha256>' '<bundle.tar>' | sha256sum -c - || exit 1
+transfer_dir=$(mktemp -d /var/tmp/wolfssl-bundle.XXXXXXXX) || exit 1
+tar -xf '<bundle.tar>' -C "$transfer_dir" || exit 1
+python3 "$transfer_dir/tools/offline.py" import "$transfer_dir" \
     --signer '<approved-fingerprint>'
 ```
 
@@ -69,7 +72,8 @@ for the trust and console requirements.
 
 Use the node console. Close package management sessions, stop concurrent package writers and
 wait for any active APT or dpkg operation to finish. Schedule a reboot and verify console
-access before applying the release.
+access before applying the release. If packages are already installed, follow
+[Update a node](#update-a-node) to prepare the existing node.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \
@@ -83,33 +87,38 @@ release directory on the node and keep a verified copy off-node.
 Use the offline bundle tool to select releases. The Proxmox repository panel displays files
 from the standard APT directories. Check the sources used for actual package operations with
 `apt-get indextargets --format '$(URI)'`. The active entries are local files from the
-selected release directory.
+selected release directory. The release supplies the effective preferences. Previously
+configured sources and package pins remain on disk outside the effective APT configuration.
 
 Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check Secure Boot
-with `mokutil --sb-state` when enabled, kernel FIPS mode with
-`cat /proc/sys/crypto/fips_enabled`, and run `wolfssl-fips-pve-verify`.
+with `mokutil --sb-state` when enabled and kernel FIPS mode with
+`cat /proc/sys/crypto/fips_enabled`. Before creating encrypted storage, check the kernel,
+provider, SSH and management services as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
 
-Follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
+On a new node, follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
 form the new all-wolfSSL Proxmox cluster and use the encrypted OSD and RBD portions of
-[Ceph Deployment](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md). The offline bundle supplies
-the Tentacle packages. Confirm that encryption and storage checks pass before placing guests
-on either profile.
+[Ceph Deployment](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds).
+The offline bundle supplies the Tentacle packages. Run the profile's storage checks and repeat
+`wolfssl-fips-pve-verify` before placing guests on the node.
 
 Restrict installer-created storage to the content permitted by the profile. Disable
-unused unencrypted guest disks and backup destinations before running the node verifier.
+unused unencrypted guest disk and backup destinations before running the node verifier.
+Configure and check backup destinations with the [Backup guide](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md).
 
 ## Update a node
 
 Use only a release that lists the installed release and package inventory as a supported
-starting state. Use the same channel and storage profile. Back up node configuration and
+starting state. For a first transition from previous wolfSSL packages, use the starting
+inventory named for that installation. Use the same channel and storage profile. Back up node configuration and
 guests, verify an off-node restore, and retain the previous trusted kernel and its modules.
 On Ceph, follow the [cluster maintenance checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 and update one node at a time. Verify quorum and redundancy before proceeding to the next node.
 
 Repeat the verification, import and apply steps for the new release. Reboot and repeat the
-kernel and verifier checks. Confirm that encrypted storage unlocks, the expected storage is
-available and a test guest can read existing data and persist a new write.
+kernel and verifier checks. Keep the existing storage and cluster configuration. Confirm
+that encrypted storage unlocks, the expected storage is available and a test guest can
+read existing data and persist a new write.
 
 Use the approved release channel on the connected side to receive update and urgent security
 notices. Review the advisory IDs, superseded releases, cutoff and supported transition in each
@@ -150,7 +159,7 @@ the surviving nodes have quorum and restore one node at a time.
 2. Restore the boot disk and its firmware trust configuration. Keep the original encrypted
    guest disks attached. For a cluster member, preserve its node identity and network
    configuration.
-3. Boot the restored node and verify the recorded kernel, Secure Boot, and active local
+3. Boot the restored node and verify the recorded kernel, Secure Boot, and active APT
    release. On Ceph, check that the original OSDs return and the cluster is healthy. On ZFS,
    verify pool import, dataset key availability and the configured unlock service.
 4. Read known guest data and confirm a new write persists across reboot. Apply any needed

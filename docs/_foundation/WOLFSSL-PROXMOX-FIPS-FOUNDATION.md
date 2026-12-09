@@ -13,6 +13,11 @@ Complete this guide on each node, then configure its storage with the ZFS, LUKS,
 For a cluster, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 before installing the first node.
 
+For a qualified PVE 9.3.1 release with Ceph or encrypted ZFS guest storage on an ext4/LVM
+root, follow the [online APT instructions](WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md) or
+[offline bundle instructions](WOLFSSL-PROXMOX-FIPS-OFFLINE.md) supplied with your release
+notice. The following repository and package commands apply to the earlier APT procedure.
+
 ## 1. Requirements and repository choice
 
 Start with a fresh Proxmox VE 9.2 installation on amd64, updated from the appropriate

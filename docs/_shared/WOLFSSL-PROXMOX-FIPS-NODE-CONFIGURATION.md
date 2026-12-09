@@ -15,6 +15,13 @@ root; do not remove its protected integration package or disable root policy.
 
 ## 1. Update the installed packages
 
+For a qualified PVE 9.3.1 node, use the successor procedure for its
+[online APT repository](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#update-and-recover)
+or [offline bundle](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#update-a-node). The
+release-specific procedure also covers recovery. Channel changes and return to stock
+require a procedure qualified for the installed release. The package update commands below
+apply to the earlier APT procedure.
+
 Plan a maintenance window and confirm that backups and encryption keys are available.
 On a cluster, follow the [Cluster guide](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 and update one node at a time, preserving quorum and storage availability.

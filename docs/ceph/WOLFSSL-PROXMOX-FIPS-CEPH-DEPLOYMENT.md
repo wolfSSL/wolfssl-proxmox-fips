@@ -11,6 +11,12 @@ before preparing the first node.
 
 ## 1. Prepare the Ceph packages
 
+For a qualified PVE 9.3.1 release, the [online APT](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
+or [offline bundle](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) supplies Tentacle and
+the wolfSSL integration. Complete that procedure through reboot and verification, then
+continue at [Create the cluster and encrypted OSDs](#3-create-the-cluster-and-encrypted-osds).
+The package commands in sections 1 and 2 apply to the earlier APT procedure.
+
 Use fresh Proxmox VE 9 nodes, with separate OSD disks and no existing Ceph cluster. This
 deployment requires Ceph Tentacle 20.2.5. Install Proxmox's Tentacle packages on each node
 **before** adding the wolfSSL repository or installing the Foundation packages. The following
@@ -331,7 +337,9 @@ proceeding to the next node.
 For a replacement OSD, follow Proxmox's
 [OSD replacement procedure](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#pve_ceph_osd_replace), create the
 replacement with `--encrypted 1`, and repeat the header and cluster checks in sections 3 and 5.
-For an added node, repeat sections 1–2 before joining it through the Cluster guide. Create its
+For an added node, follow the same qualified release installation as the existing members.
+For clusters using the earlier APT procedure, repeat sections 1–2. Join the prepared node
+through the Cluster guide. Create its
 required Ceph services and encrypted OSDs. If a monitor is added, `pveceph mon create` registers
 both msgr2 and msgr1 addresses. For kernel CephFS, first add port 3300 to the new `mon_host`
 entry as described in section 4.1. Then configure the monitor's msgr2-only address list, restart

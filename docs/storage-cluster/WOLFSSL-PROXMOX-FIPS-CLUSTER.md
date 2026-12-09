@@ -18,17 +18,21 @@ procedure only, not a supported steady state.
 
 For a new cluster, prepare nodes in this order:
 
-1. For Ceph nodes, install stock Tentacle first as described in [Ceph, section 1](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#1-prepare-the-ceph-packages).
-2. Complete [Foundation](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md), including the selected
+1. For a qualified PVE 9.3.1 release, follow its [online APT](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
+   or [offline installation](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) procedure through
+   reboot and verification on every node. The qualified Ceph release supplies Tentacle.
+   For the earlier APT procedure, prepare stock Tentacle on Ceph nodes as described in
+   [Ceph, section 1](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#1-prepare-the-ceph-packages),
+   then complete [Foundation](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md), including the selected
    storage metapackage, SSH key preparation, reboot and verification, on every node. Use the
    same wolfSSL channel throughout the cluster. FIPS Ready is not a FIPS-validated module;
    Foundation describes the licensed module's scope.
-3. Complete local [ZFS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md) or
-   [LUKS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md) configuration where selected. Ceph nodes
-   instead complete [Ceph, section 2](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#2-install-and-activate-the-wolfssl-integration)
-   and wait until after section 2 below to initialize Ceph. Prepare each NFS client using
+2. Complete local [ZFS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md) or
+   [LUKS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md) configuration where selected. For the
+   earlier APT Ceph procedure, complete [Ceph, section 2](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#2-install-and-activate-the-wolfssl-integration).
+   Wait until after section 2 below to initialize Ceph. Prepare each NFS client using
    [NFS, section 1](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#1-prepare-every-client).
-4. Create the Proxmox cluster, configure corosync and verify every member as below. Only then
+3. Create the Proxmox cluster, configure corosync and verify every member as below. Only then
    initialize Ceph or place production guests on the cluster.
 
 A new member must complete the same preparation before joining; do not add stock nodes to a
