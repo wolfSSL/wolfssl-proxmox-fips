@@ -417,7 +417,9 @@ apt install wolfssl-fips-pve-apt
 dpkg-query -W wolfssl-fips-pve-apt
 ```
 
-Require version `1.0.19-1` or later. Review the coordinated native replacement and removal plan:
+Require version `1.0.20-1` or later on nodes with a dated wolfCRNG kernel or the stock
+Proxmox Secure Boot preference. Other supported nodes require version `1.0.19-1` or later.
+Review the coordinated native replacement and removal plan:
 
 ```sh
 wolfssl-fips-pve-remove --plan
