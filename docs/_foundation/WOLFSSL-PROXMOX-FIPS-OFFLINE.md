@@ -73,11 +73,20 @@ sha256sum '<release-directory>/repo/kernel-signing.der'
 mokutil --test-key '<release-directory>/repo/kernel-signing.der'
 ```
 
-If the certificate is absent, queue enrollment with
-`mokutil --import '<release-directory>/repo/kernel-signing.der'`, reboot into the stock
-boot path and confirm enrollment at the console. Require `is already enrolled` or
-`is already in db` on the next check. See [Foundation Secure Boot](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#4-enroll-the-kernel-signing-key)
-for the trust and console requirements.
+If the certificate is absent, print the fingerprint shown by the enrollment menu and
+queue the certificate. Use a one-time enrollment password.
+
+```sh
+openssl x509 -inform DER -in '<release-directory>/repo/kernel-signing.der' -noout -fingerprint -sha1
+mokutil --timeout -1
+mokutil --import '<release-directory>/repo/kernel-signing.der'
+```
+
+Reboot into the stock boot path before applying packages. At the console, choose
+**Enroll MOK** in **Perform MOK management**. View the certificate and compare its fingerprint
+with the one you printed. Select **Continue** and **Yes**, enter the enrollment password,
+then select **Reboot**. Run `mokutil --test-key` again with the bundled certificate path.
+Require `is already enrolled` or `is already in db` before applying the release.
 
 ## Apply the release
 
@@ -107,17 +116,17 @@ with `mokutil --sb-state` when enabled and kernel FIPS mode with
 provider, SSH and management services as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
 
 If you use SSH, open a new connection with the management key you tested before apply.
-If the client reports a changed host key, read the ECDSA or RSA fingerprint at the node
-console.
+If the client reports a changed or unknown host key, read the ECDSA or RSA fingerprint
+at the node console.
 
 ```sh
 ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
 ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
 ```
 
-On the management host, run `ssh-keygen -R '<node>'` using the host name or address
-shown by the client. Reconnect and accept the offered host key only if its fingerprint
-matches the console output for that key type.
+If the client refuses the connection because of a changed host key, run `ssh-keygen -R '<node>'`
+on the management host using the entry shown by the client, then reconnect. Accept the offered
+host key only if its fingerprint matches the console output for that key type.
 
 On a new node, follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
@@ -163,14 +172,18 @@ python3 '<release-directory>/repo/tools/offline.py' resume
 ```
 
 If the pending release has expired, use an approved installer with expired-transaction
-recovery. Confirm its digest through the wolfSSL release channel and follow the
-[archive verification and extraction steps](#acquire-and-verify-the-bundle) through
-`tar -xf`. Run the verified recovery client directly from that extraction directory.
-It authenticates the original staged release and resumes the pending operation.
+recovery. Confirm its digest through the wolfSSL release channel. Follow the
+[archive verification and extraction steps](#acquire-and-verify-the-bundle) through `tar -xf`
+using the recovery installer archive. Transfer it across the air gap for a disconnected
+node. Use the extraction directory as `<installer-directory>` and run the verified client
+from there. It authenticates the original staged release and resumes the pending operation.
 
 ```sh
-python3 "$transfer_dir/tools/offline.py" resume
+python3 '<installer-directory>/tools/offline.py' resume
 ```
+
+If the recovery client reports expiry before any observed package changes, retain the
+pending release, journal and logs and contact wolfSSL for recovery.
 
 A package operation can make changes before stopping. Resume must finish and `dpkg --audit`
 must be clear before normal package maintenance or reboot. Apply an approved current release

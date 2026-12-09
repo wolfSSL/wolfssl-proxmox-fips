@@ -71,7 +71,8 @@ to receive new package versions.
 
 Reboot and check the kernel against `expected_kernel` in the release metadata. Complete
 [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify). Keep the
-console available and confirm the ECDSA or RSA host key if SSH reports a change.
+console available and confirm the ECDSA or RSA fingerprint if SSH reports a changed or
+unknown host key. Use the [host-key verification steps](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#apply-the-release).
 
 On a new node, configure and verify encrypted guest storage with [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 or the [encrypted OSD and RBD procedure](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds).
