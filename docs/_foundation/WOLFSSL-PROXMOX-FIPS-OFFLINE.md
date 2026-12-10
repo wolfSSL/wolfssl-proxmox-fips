@@ -179,6 +179,8 @@ Keep a verified copy of the active and previous bundles, node configuration, sto
 and guest backups off-node. Keep an off-node boot-disk backup that includes the disk layout,
 EFI system partition, and LVM root. Record the release IDs and the exact running kernels
 before updating. Retain the firmware trust configuration needed to boot the restored disk.
+For a backup intended for boot-disk recovery, record each local guest's **Start at boot**
+setting and capture the boot disk with those settings disabled.
 
 If apply stopped before `/var/lib/wolfssl/offline/pending.json` was created, resolve the
 reported error and repeat preflight before retrying apply. If that file exists, stop package writers.
@@ -227,9 +229,12 @@ the surviving nodes have quorum and restore one node at a time.
    replace. Disconnect the failed boot disk before starting the restored copy.
 2. Restore the boot disk and its firmware trust configuration. Keep the original encrypted
    guest disks attached. For a cluster member, preserve its node identity and network
-   configuration.
+   configuration. Confirm that the recovery image keeps local guests from starting on first
+   boot. If you cannot confirm this, contact wolfSSL before booting the restored disk.
 3. Boot the restored node and verify the recorded kernel, Secure Boot, and active APT
    release. On Ceph, check that the original OSDs return and the cluster is healthy. On ZFS,
    verify pool import, dataset key availability and the configured unlock service.
-4. Read known guest data and confirm a new write persists across reboot. Apply any needed
-   release transition listed for the recovered state before restoring normal service.
+4. Apply any needed release transition listed for the recovered state. Boot the intended
+   kernel and verify storage before restoring the recorded **Start at boot** settings or
+   starting guests. Read known guest data and confirm a new write persists across reboot
+   before restoring normal service.
