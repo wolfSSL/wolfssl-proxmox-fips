@@ -213,10 +213,10 @@ resuming normal package maintenance. If resume stops, retain the logs and contac
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
 wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,
-select the entry for the recorded prior kernel. Use that boot to restore console access
-and repair the intended release. After repair, boot the intended kernel and check storage
-before returning guests to service. A boot with a stock kernel is an administration path.
-Keep encrypted guest storage and workloads stopped when its required modules are unavailable.
+select the entry for the recorded prior kernel. Keep guests stopped while restoring
+administrative access and repairing the intended release. Use a stock kernel only for
+administration and leave encrypted storage offline if its required modules are unavailable.
+After repair, boot the intended kernel and verify storage before restoring guest startup.
 
 If the system cannot reach the installed boot menu or neither trusted kernel can boot the
 host, recover the boot disk from its off-node copy using the restore method qualified for

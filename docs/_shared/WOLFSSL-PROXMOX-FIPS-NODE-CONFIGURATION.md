@@ -75,8 +75,9 @@ active metadata expires with a clean package state, ordinary APT and Proxmox ref
 reject it. Import and apply a current release that admits the installed predecessor. Keep
 the node clock accurate and leave signature and date checks enabled.
 
-After preflight succeeds, finish backup jobs and shut down guests on a standalone node before
-applying and rebooting.
+After preflight succeeds, finish backup jobs. For each guest that will remain on the node,
+record its **Start at boot** setting, disable automatic startup, and shut down the guest.
+Keep the recorded settings until the intended kernel and storage have passed verification.
 For ZFS, [check the existing encrypted mounts](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update)
 before the reboot. On a Ceph cluster, use the [rolling maintenance procedure](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster),
 including guest evacuation or shutdown, Ceph stop checks and quorum. Keep the OSDs, pool and
@@ -102,8 +103,9 @@ converted through adoption, use the same storage and guest acceptance checks as 
   `active+clean`, and active RBD storage. Wait for these checks and the node verifier before
   proceeding to the next node.
 
-Check that a guest can read known application data and persist a new write on the intended
-storage. Run the APT or Proxmox refresh against the successor before returning to normal
+Restore the recorded **Start at boot** settings and start the guests after the kernel and
+storage checks pass. Check that a guest can read known application data and persist a new
+write on the intended storage. Run the APT or Proxmox refresh against the successor before returning to normal
 maintenance.
 
 ## 1. Update the installed packages
