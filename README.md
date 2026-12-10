@@ -39,6 +39,11 @@ Open your release on the
 [GitHub releases page](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases).
 Follow the channel link to its signed notice, download links and metadata expiry.
 
+For a fresh qualified Proxmox VE 9.3.1 installation with an ext4/LVM root, start with the
+[HTTPS installer](docs/_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md) or
+[offline bundle](docs/_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) guide supplied with the release.
+For an enrolled node, start with [qualified release maintenance](docs/_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release).
+
 For an existing Proxmox VE 9.3.1 node with an ext4/LVM host root, check whether your
 signed release notice lists your starting state. Follow the qualified [Ceph adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md)
 or [ZFS adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md) guide for the
@@ -49,7 +54,7 @@ For an existing Proxmox VE 9.2 standalone LUKS or ZFS node or three-node Ceph cl
 preparation, package-installation order, storage conversion and key replacement for existing
 installations, and links the shared procedures below at the appropriate steps.
 
-For a fresh deployment, follow this order.
+For a fresh deployment using the earlier APT procedure, follow this order.
 
 Choose the storage profile by where encrypted guest data is stored. The
 `wolfssl-fips-pve-ceph` and `wolfssl-fips-pve-zfs` metapackages conflict; the latter supplies

@@ -15,12 +15,15 @@ the authorized delivery channel.
 
 ## Acquire and verify the bundle
 
-On a connected workstation, download the bundle named in the release notice. Record its
-approved SHA-256 and OpenPGP archive signer fingerprint through the wolfSSL release channel.
-Check the expiry in the signed release notice before starting your site's transfer
-procedure. Allow time to approve the transfer, import the bundle and complete the package
-operation before that UTC deadline. Transfer the bundle, digest and fingerprint. The
-workstation needs only a browser and any site-required file verification tools.
+For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update).
+On a connected workstation,
+[verify the release notice](WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#verify-the-release-notice)
+and download the offline bundle for your channel and storage profile. Check the signed UTC
+expiry before starting your site's transfer procedure. Allow time to approve the transfer,
+import the bundle and complete the package operation before that deadline. Transfer the
+bundle with its approved SHA-256 and signer fingerprint. Keep a verified copy off-node.
+Allow space on the node for the archive, temporary extraction, durable imported release
+and APT cache while retaining the previous release.
 
 Run the following commands as root on the disconnected PVE node. Use `<bundle.tar>` for the
 transferred archive, `<approved-sha256>` for the digest from the release notice and
@@ -37,33 +40,17 @@ python3 "$transfer_dir/tools/offline.py" import "$transfer_dir" \
 
 The import checks the signed file manifest, APT metadata and policy. It prints the durable
 directory for the release. In the following commands, use that directory as
-`<release-directory>`. Read its [release metadata](#review-the-release-metadata).
+`<release-directory>`. After import, use the durable directory for preflight and apply. Remove
+the temporary extraction when you have verified the import and retained the off-node copy.
+Read the [release metadata](#review-the-release-metadata).
 
 ## Review the release metadata
 
 Read `<release-directory>/repo/release.json` for the channel, storage profile, release ID,
-expected boot kernel, starting states, input cutoff, advisory list and expiry. If the release
-notice documents a preflight step, run it before changing the node or taking guests offline.
-It checks the signed starting state and simulates the package transaction without changing
-installed packages or activating the release.
-
-```sh
-python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
-    --signer '<approved-fingerprint>'
-```
-
-For an earlier release that lists full inventory digests, compare the installed inventory
-with the digest for the documented starting state.
-
-```sh
-python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
-```
+expected boot kernel, starting states, input cutoff, advisory list and expiry.
 
 Use a node clock set from your site's trusted time source. Acquire a current replacement
-bundle if its signed expiry has passed and no package operation is pending. For an expired
-pending release, follow [Recover a failed maintenance operation](#recover-a-failed-maintenance-operation).
-The expiry is within 30 days of the input cutoff.
-For archive key rotation, confirm the new fingerprint
+bundle if its signed expiry has passed. For archive key rotation, confirm the new fingerprint
 and the precise release digest through wolfSSL before importing. Repeat this check if the
 kernel signing certificate changes. Maintain your site's record of withdrawn keys and releases
 on both sides of the air gap.
@@ -102,7 +89,25 @@ one you printed. Select **Continue** and **Yes**, enter the enrollment password,
 select **Reboot**. Boot the stock Proxmox kernel on a new node or the active trusted
 wolfSSL kernel on a managed node. Run `mokutil --test-key` again with the bundled
 certificate path. Require `is already enrolled` or `is already in db` before applying
-the release.
+the release. On Ceph, evacuate guests from the node and use the
+[Ceph stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster)
+before any enrollment reboot. Restore full cluster health after each reboot.
+
+## Run preflight
+
+Before taking guests offline for the package transaction or changing storage, check the
+starting state, boot trust and simulated package transaction. Preflight leaves installed
+packages and the active release in place.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
+    --signer '<approved-fingerprint>'
+```
+
+Proceed when preflight succeeds. If it refuses an installed package version, hold or
+dependency change, resolve the reported condition or contact wolfSSL with the diagnostic.
+If preflight reports a local APT override, follow the [APT configuration checks](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release).
+Repeat preflight after any package state change.
 
 ## Apply the release
 
@@ -126,10 +131,13 @@ from the standard APT directories. Check the sources used for actual package ope
 selected release directory. The release supplies the effective preferences. Previously
 configured sources and package pins remain on disk outside the effective APT configuration.
 
+Use [ordinary APT and Proxmox maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
+after activating the release.
+
 Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check Secure Boot
 with `mokutil --sb-state` when enabled and kernel FIPS mode with
-`cat /proc/sys/crypto/fips_enabled`. Before creating encrypted storage, check the kernel,
-provider, SSH and management services as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify).
+`cat /proc/sys/crypto/fips_enabled`. Check the kernel, provider, SSH and management services
+as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#verify-the-running-node).
 
 If you use SSH, open a new connection with the management key you tested before apply.
 If the client reports a changed or unknown host key, read the ECDSA or RSA fingerprint
@@ -157,22 +165,13 @@ Configure and check backup destinations with the [Backup guide](../_shared/WOLFS
 
 ## Update a node
 
-Use only a release that lists the installed release and package inventory as a supported
-starting state. For a first transition from previous wolfSSL packages, use the starting
-inventory named for that installation. Use the same channel and storage profile. Back up node configuration and
-guests, verify an off-node restore, and retain the previous trusted kernel and its modules.
-On Ceph, follow the [cluster maintenance checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
-and update one node at a time. Verify quorum and redundancy before proceeding to the next node.
-For an existing wolfZFS node, [check its encrypted mounts before rebooting](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update).
-
-Repeat the verification, import and apply steps for the new release. Reboot and repeat the
-kernel and verifier checks. Keep the existing storage and cluster configuration. Confirm
-that encrypted storage unlocks, the expected storage is available and a test guest can
-read existing data and persist a new write.
-
-Use the approved release channel on the connected side to receive update and urgent security
-notices. Review the advisory IDs, superseded releases, cutoff and supported transition in each
-notice. Transfer and apply the replacement bundle using the same steps.
+Follow [Prepare a qualified update](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
+to identify the active release, check which transitions are supported and handle an expired
+active release. Verify, transfer and import the successor, run preflight, then follow
+[Apply the release](#apply-the-release). For Ceph, preflight every node first. Apply and reboot
+one node at a time using the rolling maintenance checks.
+[Verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
+after each reboot, including on nodes converted through qualified ZFS or Ceph adoption.
 
 ## Recover a failed maintenance operation
 
@@ -180,12 +179,19 @@ Keep a verified copy of the active and previous bundles, node configuration, sto
 and guest backups off-node. Keep an off-node boot-disk backup that includes the disk layout,
 EFI system partition, and LVM root. Record the release IDs and the exact running kernels
 before updating. Retain the firmware trust configuration needed to boot the restored disk.
+For a backup intended for boot-disk recovery, record each local guest's **Start at boot**
+setting and capture the boot disk with those settings disabled.
 
-For a broken package transaction on a bootable node, stop package writers. Authenticate the
-retained pending bundle and resume it from its local directory.
+If apply stopped before `/var/lib/wolfssl/offline/pending.json` was created, resolve the
+reported error and repeat preflight before retrying apply. If that file exists, stop package writers.
+Keep the original staged release and journal. Use `<release-directory>` for the directory
+printed when you imported the release whose apply was interrupted. On a bootable node,
+resume from that staged release. For HTTPS, maintain access to its original repository and
+keep the channel's APT credentials available.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' resume
+dpkg --audit
 ```
 
 If the pending release has expired, use an approved installer with expired-transaction
@@ -199,20 +205,20 @@ from there. It authenticates the original staged release and resumes the pending
 python3 '<installer-directory>/tools/offline.py' resume
 ```
 
-If the recovery client reports expiry before any observed package changes, retain the
-pending release, journal and logs and contact wolfSSL for recovery.
+Expired recovery finishes only the exact pending transaction when the client confirms that
+package changes started. If the client reports expiry before any observed package changes,
+retain the pending release, journal and logs and contact wolfSSL for recovery.
 
-A package operation can make changes before stopping. Resume must finish and `dpkg --audit`
-must be clear before normal package maintenance or reboot. Apply an approved current release
-after recovering an expired release. If resume stops, retain the logs and use the recovery
-procedure for the release.
+Require successful resume and an empty `dpkg --audit` before rebooting into the intended
+kernel. If the recovered release has expired, apply a valid supported successor before
+resuming normal package maintenance. If resume stops, retain the logs and contact wolfSSL.
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
 wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,
-select the entry for the recorded prior kernel. Use that boot to restore console access
-and repair the intended release. After repair, boot the intended kernel and check storage
-before returning guests to service. A boot with a stock kernel is an administration path.
-Keep encrypted guest storage and workloads stopped when its required modules are unavailable.
+select the entry for the recorded prior kernel. Keep guests stopped while restoring
+administrative access and repairing the intended release. Use a stock kernel only for
+administration and leave encrypted storage offline if its required modules are unavailable.
+After repair, boot the intended kernel and verify storage before restoring guest startup.
 
 If the system cannot reach the installed boot menu or neither trusted kernel can boot the
 host, recover the boot disk from its off-node copy using the restore method qualified for
@@ -223,9 +229,12 @@ the surviving nodes have quorum and restore one node at a time.
    replace. Disconnect the failed boot disk before starting the restored copy.
 2. Restore the boot disk and its firmware trust configuration. Keep the original encrypted
    guest disks attached. For a cluster member, preserve its node identity and network
-   configuration.
+   configuration. Confirm that the recovery image keeps local guests from starting on first
+   boot. If you cannot confirm this, contact wolfSSL before booting the restored disk.
 3. Boot the restored node and verify the recorded kernel, Secure Boot, and active APT
    release. On Ceph, check that the original OSDs return and the cluster is healthy. On ZFS,
    verify pool import, dataset key availability and the configured unlock service.
-4. Read known guest data and confirm a new write persists across reboot. Apply any needed
-   release transition listed for the recovered state before restoring normal service.
+4. Apply any needed release transition listed for the recovered state. Boot the intended
+   kernel and verify storage before restoring the recorded **Start at boot** settings or
+   starting guests. Read known guest data and confirm a new write persists across reboot
+   before restoring normal service.

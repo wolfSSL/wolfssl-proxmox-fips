@@ -2,31 +2,61 @@
 
 Use the installer named in your wolfSSL release notice for the installed node, channel and
 storage profile. The reference installation is Proxmox VE 9.3.1 amd64, installed with an ext4
-host root on LVM. Select encrypted ZFS guest storage or a three-node Ceph Tentacle cluster
-with encrypted OSDs and replicated RBD storage. If the release notice lists your existing
-storage configuration, follow [ZFS adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md)
+host root on LVM from `proxmox-ve_9.3-1.iso`. Select encrypted ZFS guest storage or a
+three-node Ceph Tentacle cluster with encrypted OSDs and replicated RBD storage. If the
+release notice lists your existing storage configuration, follow [ZFS adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md)
 or [Ceph adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md).
 
 FIPS Ready is for evaluation. Obtain the licensed v5 installer and repository access from
 wolfSSL. Confirm the applicable module versions, approved services and operating environment
 against the module Security Policy before relying on licensed operation.
 
+## Verify the release notice
+
+Open the target release on the [GitHub releases page](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases).
+Follow the link for your channel. Download `RELEASE.md`, its detached signature
+`RELEASE.md.gpg` from the same directory, and the archive keyring package linked in the
+notice. Obtain the approved signer fingerprint and archive digest through your wolfSSL
+release channel. For licensed v5, use the access instructions supplied with your entitlement.
+
+Verify the notice on a system with `dpkg-deb`, `tar` and `gpgv`. Use `<keyring.deb>` for the
+downloaded archive keyring package. Run the commands in the directory containing the downloads.
+
+```sh
+dpkg-deb --fsys-tarfile '<keyring.deb>' \
+    | tar -xOf - ./usr/share/keyrings/wolfssl-fips-eval-archive-keyring.gpg \
+    > wolfssl-fips-eval-archive-keyring.gpg
+gpgv --status-fd 1 --keyring "$PWD/wolfssl-fips-eval-archive-keyring.gpg" \
+    RELEASE.md.gpg RELEASE.md
+```
+
+Require `gpgv` to succeed and the fingerprint following `VALIDSIG` to match the approved
+signer. Choose the download for the installed channel, storage profile and delivery mode.
+Check the starting states, advisories and UTC expiry in the verified notice. Use the guide
+supplied with the target release.
+
 ## Prepare the node
 
 Have console access and prepare ECDSA or RSA management access as described in
 [Foundation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access). Check that the node has
-access to the HTTPS repository in the release notice. For a repository requiring credentials,
-configure the access supplied by wolfSSL in a root-readable APT authentication file. Keep
-the credentials out of repository URLs. Use the same channel on each cluster node.
+access to the HTTPS repository in the release notice. Use the same channel on each cluster
+node. For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
+before importing the successor.
 
-For a previously installed wolfSSL node, review [Update and recover](#update-and-recover)
-before applying the release. The release notice identifies the previous node inventories
-eligible for the transition.
+For a licensed repository requiring credentials, create or update
+`/etc/apt/auth.conf.d/wolfssl-qualified.conf` as root with mode `0600`. Use the HTTPS host and
+entitled path supplied by wolfSSL as `<repository-host>` and `<entitled-path>`. Enter the
+supplied login and password in the protected file. Keep credentials out of repository URLs
+and shell commands. [APT authentication file syntax](https://manpages.debian.org/trixie/apt/apt_auth.conf.5.en.html)
 
-Run the following commands as root. Obtain the installer and confirm its digest and OpenPGP
-archive signer independently through the wolfSSL release channel. Use `<installer.tar>` for
-the downloaded installer, `<approved-sha256>` for its digest and `<approved-fingerprint>` for
-the confirmed signer.
+```text
+machine https://<repository-host>/<entitled-path>
+login <login>
+password <password>
+```
+
+Run commands as root on the node. Use `<installer.tar>` for the downloaded online installer,
+`<approved-sha256>` for its verified digest and `<approved-fingerprint>` for the confirmed signer.
 
 ```sh
 printf '%s  %s\n' '<approved-sha256>' '<installer.tar>' | sha256sum -c - || exit 1
@@ -39,25 +69,28 @@ python3 "$installer_dir/tools/offline.py" import "$installer_dir" --online \
 Use the printed directory as `<release-directory>` below. Read
 `<release-directory>/repo/release.json` for the expected starting states and kernel,
 release ID, expiry and advisory list. Keep the clock set from a trusted time source.
-If the release notice documents a preflight step, run it before changing the node or
-taking guests offline. It checks the signed starting state and simulates the package
-transaction without changing installed packages or activating the release.
+
+Follow [Prepare Secure Boot](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#prepare-secure-boot) for the
+certificate at `<release-directory>/repo/kernel-signing.der`. If an enrollment is needed,
+confirm it at the console before preflight. On Ceph, evacuate guests from the node and use
+the [Ceph stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster)
+before any enrollment reboot. Restore full cluster health after each reboot.
+
+## Run preflight
+
+Before taking guests offline for the package transaction or changing storage, check the
+starting state, boot trust and simulated package transaction. Preflight leaves installed
+packages and the active release in place.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
     --online --signer '<approved-fingerprint>'
 ```
 
-For an earlier release that lists full inventory digests, compare the installed inventory
-with the digest for the documented starting state.
-
-```sh
-python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum
-```
-
-Follow [Prepare Secure Boot](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#prepare-secure-boot) for the
-certificate at `<release-directory>/repo/kernel-signing.der`. If an enrollment is needed,
-confirm it at the console before applying the release.
+Proceed when preflight succeeds. If it refuses an installed package version, hold or
+dependency change, resolve the reported condition or contact wolfSSL with the diagnostic.
+If preflight reports a local APT override, follow the [APT configuration checks](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release).
+Repeat preflight after any package or repository access change.
 
 ## Apply the release
 
@@ -77,12 +110,11 @@ also displays source files from the standard APT directories. Use `apt-get index
 check the active view and `apt-cache policy` to check candidates. The release supplies the
 effective package preferences. Earlier sources and pins remain on disk outside the active view.
 
-Ordinary APT and Proxmox refreshes use the active release's immutable package list. Follow
-your wolfSSL release channel for security and maintenance notices, and apply the signed successor
-to receive new package versions.
+Use [ordinary APT and Proxmox maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
+after activating the release.
 
 Reboot and check the kernel against `expected_kernel` in the release metadata. Complete
-[Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#6-reboot-and-verify). Keep the
+[Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#verify-the-running-node). Keep the
 console available and confirm the ECDSA or RSA fingerprint if SSH reports a changed or
 unknown host key. Use the [host-key verification steps](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#apply-the-release).
 
@@ -95,28 +127,14 @@ backup destinations before placing guests on either profile.
 
 ## Update and recover
 
-Use a release for the installed channel and profile that lists the current package inventory
-and release, when already managed, as a supported starting state. Confirm the digest and signer
-through the release channel. Review the advisories and expiry, check the off-node guest and
-boot-disk backups, and retain the previously trusted kernel and matching modules.
-For an existing wolfZFS node, [check its encrypted mounts before rebooting](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update).
+Follow [Prepare a qualified update](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
+to identify the active release, check which transitions are supported and handle an expired
+active release. Start with [Verify the release notice](#verify-the-release-notice), then follow
+this guide through import, preflight, apply and reboot.
+For Ceph, preflight every node first. Apply and reboot one node at a time using the rolling
+maintenance checks. [Verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
+after each reboot, including on nodes converted through qualified ZFS or Ceph adoption.
 
-Repeat the download, import and apply steps, then reboot. Keep the existing storage and
-cluster configuration. On a Ceph cluster, update one node at a time and verify quorum and
-redundancy between nodes. Verify the running kernel, encrypted storage unlock and guest reads
-and writes before resuming service.
-
-For an interrupted package transaction, stop package writers and use the staged pending
-release. Keep access to its HTTPS repository available.
-
-```sh
-python3 '<release-directory>/repo/tools/offline.py' resume
-dpkg --audit
-```
-
-Require a successful resume and clear dpkg audit before continuing. Follow the
-[recovery procedure](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
-if the pending release has expired or the host cannot start. For an expired pending
-release, keep access to its original signed HTTPS repository and the credentials
-required by its channel. Keep a verified copy of the previous boot disk, firmware
-trust and storage keys so you can recover independently of package repository access.
+Follow [Recover a failed maintenance operation](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
+if apply is interrupted or the host cannot boot. Keep access to the pending release's
+original HTTPS repository and the credentials for its channel until recovery is complete.

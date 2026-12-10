@@ -40,22 +40,24 @@ operational headroom. Stop if the destination root or key path already exists.
 
 ## Preflight and install the signed packages
 
-Obtain the signed release notice and follow the authentication, extraction, and import
-steps for your transport. [Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
+Obtain the signed release notice and follow the authentication, extraction, import, SSH
+and Secure Boot steps for your transport. If enrollment requires a reboot, stop the guests
+for that reboot and verify the current storage before proceeding.
+[Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
 [HTTPS installer](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
 
 Run the imported tool's preflight before taking the guests down. For offline media run:
 
 ```sh
-python3 <imported-repo>/tools/offline.py preflight <imported-repo> --signer <archive-fingerprint>
+python3 '<imported-repo>/tools/offline.py' preflight '<imported-repo>' --signer '<archive-fingerprint>'
 ```
 
 Add `--online` for the HTTPS installer. Review any reported package version or storage profile
 incompatibility before proceeding. Recheck the package plan if the installed packages change.
 Let any APT or Proxmox repository refresh finish before applying the installer. If the
 installer reports a held APT lock before starting the transaction, retry after the task ends.
-Follow the selected installer guide for SSH preparation, Secure Boot enrollment, package
-application, and reboot. Shut down the guests before applying packages and keep them stopped
+Follow the selected installer guide for package application and reboot. Shut down the guests
+before applying packages and keep them stopped
 until after the storage switch and verification reboot. Record the affected guests' automatic
 startup settings and temporarily disable automatic startup during both maintenance reboots.
 
@@ -158,8 +160,23 @@ unlocks and the storage is active. Check the unlock service journal and use
 `findmnt --mountpoint <destination-mount>` to confirm the source is the intended encrypted
 dataset for each required filesystem. If a mount path contains files from another filesystem,
 preserve them and resolve the conflict before retrying. Restore the recorded automatic startup
-settings only after repeating the Proxmox volume-path and mount-source checks above. Compare
-the guest configurations with the recorded copies and start the guests. Repeat application
+settings only after repeating the Proxmox volume-path and mount-source checks above and
+restricting unencrypted destinations. Preserve the converted storage IDs. Confirm that no
+volumes or backup jobs still use a destination before changing its content settings or
+disabling it. If installer-created `local` exists, retain only ISO and container templates.
+
+```sh
+pvesm set local --content iso,vztmpl
+```
+
+If installer-created `local-lvm` exists and is unused, disable it.
+
+```sh
+pvesm set local-lvm --disable 1
+```
+
+Restore the recorded startup settings, compare the guest configurations with the recorded
+copies, and start the guests. Repeat application
 and data checks with the usual guest user identities, including required ACL and xattr
 behavior. Confirm a new test write reaches the destination. Verify a backup and restore
 before retiring the source datasets and keys.
