@@ -18,9 +18,10 @@ VM disks and container volumes, including cloud-init and separate mount-point vo
 Record the full entries for the affected storage IDs in `/etc/pve/storage.cfg`.
 
 The source and destination must be separate dataset trees on an unencrypted pool root
-with `mountpoint=none`. This procedure covers guest volumes and filesystems directly inside one source dataset, with
-independent snapshots. Require the source root itself to contain only the child mount
-points. Use a separate transfer plan for root-level files or root snapshot history.
+with `mountpoint=none`. This procedure covers guest volumes and filesystems directly
+inside one source dataset, with independent snapshots. Require the source root itself
+to contain only the child mount points. Use a separate transfer plan for root-level
+files or root snapshot history.
 Check for clone origins, additional encryption roots, replication
 jobs, and guest disks on other storage before proceeding. Arrange a migration procedure
 for any of those dependencies before changing the affected storage.
@@ -28,7 +29,7 @@ for any of those dependencies before changing the affected storage.
 ```sh
 zpool status <pool>
 zfs list -t filesystem,volume,snapshot -r <source-root>
-zfs get -r encryption,encryptionroot,origin,refquota,refreservation <source-root>
+zfs get -r encryption,encryptionroot,origin,refquota,refreservation,canmount,mountpoint,zoned,overlay <source-root>
 pvesm status
 ```
 
@@ -55,8 +56,8 @@ Let any APT or Proxmox repository refresh finish before applying the installer. 
 installer reports a held APT lock before starting the transaction, retry after the task ends.
 Follow the selected installer guide for SSH preparation, Secure Boot enrollment, package
 application, and reboot. Shut down the guests before applying packages and keep them stopped
-until the storage switch. If guests have automatic startup, arrange to keep them stopped
-during the maintenance reboot or shut them down again before taking a cutover snapshot.
+until after the storage switch and verification reboot. Record the affected guests' automatic
+startup settings and temporarily disable automatic startup during both maintenance reboots.
 
 Verify that the expected kernel and wolfZFS module are active, the data pool is online, and
 the source key is loaded if required. Require FIPS state `1` and the kernel's
@@ -98,8 +99,15 @@ zfs send -I <source-child>@<oldest-snapshot> <source-child>@adoption-cutover \
 
 Verify the required snapshots on the destination. Compare each snapshot GUID with its source
 and require the new encryption root on every received dataset. Reapply recorded filesystem
-quotas and required mount properties, verify zvol sizes and reservations, then mount the
-destination filesystems. Verify any files that also move outside the Proxmox guest volumes.
+quotas and verify zvol sizes and reservations. For each filesystem required at startup, use a
+unique absolute mountpoint within the destination tree, `canmount=on`, `zoned=off` and
+`overlay=off`. Confirm the paths are unoccupied before mounting. Use a separate procedure
+for legacy mounts, manual mounts, or delegated filesystems. Mount the destination filesystems
+and verify any files that also move outside the Proxmox guest volumes.
+
+```sh
+zfs get -r canmount,mountpoint,zoned,overlay <destination-root>
+```
 Compare the source and destination before removing any source data.
 
 Keep a copy of `/etc/pve/storage.cfg` before switching storage. Re-register each affected
@@ -126,13 +134,14 @@ match the recorded copies.
 
 ## Verify reboot and data access
 
-Reboot and verify the new root unlocks, the storage is active, and any directory storage is
-mounted from the intended destination. The unlock service can refuse guest startup if a
-required filesystem could not mount. Check its journal and confirm each mount source
-with `findmnt --mountpoint <destination-mount>` before starting guests. If a mount path
-contains files from another filesystem, preserve them and resolve the conflict before
-retrying. Repeat your guest application and data checks after startup. Verify a backup
-and restore before retiring the source datasets and keys.
+Reboot with the affected guests' automatic startup still disabled. Check that the new root
+unlocks and the storage is active. Check the unlock service journal and use
+`findmnt --mountpoint <destination-mount>` to confirm the source is the intended encrypted
+dataset for each required filesystem. If a mount path contains files from another filesystem,
+preserve them and resolve the conflict before retrying. Restore the recorded automatic startup
+settings, compare the guest configurations with the recorded copies, and start the guests.
+Repeat the application and data checks. Verify a backup and restore before retiring the
+source datasets and keys.
 
 If the root does not unlock, leave the guests stopped. Restore the protected raw key to
 its configured path with owner-only permissions. Check the unlock service and confirm the

@@ -88,6 +88,12 @@ ceph osd ls-tree "$(hostname)"
 ceph osd metadata <osd-id>
 ceph osd ok-to-stop <osd-id>
 ceph mon ok-to-stop "$(hostname)"
+```
+
+After both stop checks succeed and you confirm the OSD and device, remove it from
+placement and stop its service.
+
+```sh
 ceph osd out <osd-id>
 systemctl stop ceph-osd@<osd-id>
 ceph osd tree down
