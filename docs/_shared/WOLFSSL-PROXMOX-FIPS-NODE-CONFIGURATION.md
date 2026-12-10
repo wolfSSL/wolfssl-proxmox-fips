@@ -65,8 +65,26 @@ to storage keys, and keep the previous trusted kernel and matching modules.
 
 Check available space with `df -h /var/tmp /var/lib /boot`. Allow for the downloaded archive,
 its extraction, the imported release, package downloads and the new kernel and initramfs.
-Ceph also needs enough free space on the monitor filesystem. Check `df -h /var/lib/ceph`
-on each monitor node and require `HEALTH_OK` after all imports, before disrupting any node.
+On each Ceph monitor, check `df -h /var/lib/ceph` and
+`ceph config get mon mon_data_avail_warn`. After removing the installer extraction and
+before apply, allow about 4 GiB for the v2.2.1 package changes and leave free space above the
+monitor warning threshold. Require `HEALTH_OK` after all imports and before disrupting
+any node.
+
+If the Ceph monitor and package store share the host root and need more space, use
+`findmnt -no SOURCE,FSTYPE /`, `vgs` and `lvs` to confirm the ext4 root logical volume and
+the available space in its volume group. With a verified boot-disk backup and enough free
+extents, extend the root and filesystem together. The following example adds 4 GiB to the
+default root LV. Use the root LV and capacity required on your node.
+
+```sh
+lvextend --resizefs --size +4G /dev/pve/root
+df -h / /var/lib/ceph
+ceph health
+```
+
+If the root volume group lacks the required free extents, provision more root capacity
+before you start the package update.
 
 To reclaim space between releases, keep verified off-node copies and retire only inactive
 staged releases older than the previous release. Use the active APT selector above to
