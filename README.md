@@ -35,6 +35,10 @@ and the signed FIPS Ready evaluation packages.
 
 ## Reading order
 
+Open your release on the
+[GitHub releases page](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases).
+Follow the channel link to its signed notice, download links and metadata expiry.
+
 For an existing Proxmox VE 9.3.1 node with an ext4/LVM host root, check whether your
 signed release notice lists your starting state. Follow the qualified [Ceph adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md)
 or [ZFS adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md) guide for the
@@ -120,7 +124,15 @@ See the [patch notes](patches/ceph/README.md) for upstream provenance and licens
 
 ## Scope
 
-This edition covers fresh Proxmox nodes, new clusters made entirely of wolfSSL-configured
+The adoption guides cover existing Proxmox VE 9.3.1 amd64 systems with an ext4 host
+root on LVM and either a three-node Ceph Tentacle RBD cluster or local ZFS guest
+storage on a separate pool. Before adopting, confirm your starting state in your
+release's signed notice and check the guide's preconditions. The
+[Ceph adoption guide](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md)
+defines the rolling conversion during which the cluster may temporarily run both
+stock and wolfSSL nodes.
+
+The guides also cover fresh Proxmox nodes, new clusters made entirely of wolfSSL-configured
 nodes, and [in-place conversion](docs/_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md)
 of existing Proxmox VE 9.2 installations within that guide's preconditions. Mixed stock/wolfSSL
 clusters are a transitional state during conversion only, not a supported steady state.
