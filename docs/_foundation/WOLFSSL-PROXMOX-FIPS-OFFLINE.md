@@ -5,7 +5,9 @@ on LVM. Fresh installations start with `proxmox-ve_9.3-1.iso`. For an installed 
 node, use a bundle that lists its installed inventory as a supported starting state.
 Choose the release for your wolfSSL channel and storage profile. The ZFS profile uses
 encrypted local guest storage. The Ceph profile uses encrypted OSDs and replicated RBD
-storage on a three-node Tentacle cluster.
+storage on a three-node Tentacle cluster. If the release notice lists your existing
+storage configuration, follow [ZFS adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md)
+or [Ceph adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md).
 
 FIPS Ready is for evaluation. For licensed FIPS v5, confirm the applicable module versions,
 approved services and operating environment with wolfSSL. Obtain licensed artifacts through
@@ -38,8 +40,18 @@ directory for the release. In the following commands, use that directory as
 ## Review the release metadata
 
 Read `<release-directory>/repo/release.json` for the channel, storage profile, release ID,
-expected boot kernel, starting states, input cutoff, advisory list and expiry. Confirm that
-the node's package inventory matches a starting state listed for this release.
+expected boot kernel, starting states, input cutoff, advisory list and expiry. If the release
+notice documents a preflight step, run it before changing the node or taking guests offline.
+It checks the signed starting state and simulates the package transaction without changing
+installed packages or activating the release.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
+    --signer '<approved-fingerprint>'
+```
+
+For an earlier release that lists full inventory digests, compare the installed inventory
+with the digest for the documented starting state.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum

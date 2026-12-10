@@ -18,8 +18,7 @@ VM disks and container volumes, including cloud-init and separate mount-point vo
 Record the full entries for the affected storage IDs in `/etc/pve/storage.cfg`.
 
 The source and destination must be separate dataset trees on an unencrypted pool root
-with `mountpoint=none`. This
-procedure covers guest volumes and filesystems directly inside one source dataset, with
+with `mountpoint=none`. This procedure covers guest volumes and filesystems directly inside one source dataset, with
 independent snapshots. Require the source root itself to contain only the child mount
 points. Use a separate transfer plan for root-level files or root snapshot history.
 Check for clone origins, additional encryption roots, replication
@@ -128,8 +127,12 @@ match the recorded copies.
 ## Verify reboot and data access
 
 Reboot and verify the new root unlocks, the storage is active, and any directory storage is
-mounted from the intended destination. Start the guests and repeat the application and
-data checks. Verify a backup and restore before retiring the source datasets and keys.
+mounted from the intended destination. The unlock service can refuse guest startup if a
+required filesystem could not mount. Check its journal and confirm each mount source
+with `findmnt --mountpoint <destination-mount>` before starting guests. If a mount path
+contains files from another filesystem, preserve them and resolve the conflict before
+retrying. Repeat your guest application and data checks after startup. Verify a backup
+and restore before retiring the source datasets and keys.
 
 If the root does not unlock, leave the guests stopped. Restore the protected raw key to
 its configured path with owner-only permissions. Check the unlock service and confirm the

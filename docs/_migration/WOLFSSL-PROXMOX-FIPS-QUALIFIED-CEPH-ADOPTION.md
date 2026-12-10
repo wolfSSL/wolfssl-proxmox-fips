@@ -8,6 +8,8 @@ storage, and one dedicated whole-device OSD on each host. This procedure covers 
 guests outside HA, with BlueStore data and metadata on each OSD device. Stock
 unencrypted and stock LUKS-encrypted OSDs are replaced one host at
 a time. The cluster retains its identity, guest storage and guest configuration.
+For a cluster already using ordinary wolfSSL APT packages and wolfSSL-encrypted OSDs,
+follow [Move an existing wolfSSL cluster to managed APT](#move-an-existing-wolfssl-cluster-to-managed-apt).
 
 Keep current guest backups and cluster configuration off-node. Test a restore before
 starting. Use console access for every node. Run as root on the Proxmox node unless
@@ -149,3 +151,20 @@ configuration and workloads, and restore a backup into a test guest. Run
 deployment. Check that any local storage still available for plaintext content has
 the intended content settings. Follow the same signed release path for subsequent
 package updates and restore quorum and full redundancy after each reboot.
+
+## Move an existing wolfSSL cluster to managed APT
+
+Use this path if the signed release notice lists the ordinary wolfSSL installation as an
+eligible starting state. Keep verified backups and console access. Confirm the PVE and
+Ceph versions, the installed channel, the FSID, the current OSD IDs and UUIDs, and the
+active RBD storage. Record `/etc/pve/ceph.conf`, `/etc/pve/corosync.conf`, and
+`/etc/pve/storage.cfg` so you can verify that the cluster retained its settings.
+
+Verify and import the qualified release, then run the signed preflight on every node.
+Move any guests off the node being updated. Check `ceph osd ok-to-stop <osd-id>` and
+`ceph mon ok-to-stop "$(hostname)"`, then follow the selected installer guide to apply
+and reboot that node with its existing OSD in place. Verify the expected kernel,
+Corosync and Ceph quorum, the original FSID and OSD UUIDs, `HEALTH_OK`, and all
+PGs `active+clean` before proceeding to the next node. Check the effective APT source with
+`apt-get indextargets --format '$(URI)'` and repeat the RBD guest data checks. The adopted
+node's regular APT and Proxmox refreshes should use the qualified release.

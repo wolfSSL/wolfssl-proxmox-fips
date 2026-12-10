@@ -2,8 +2,10 @@
 
 Use the installer named in your wolfSSL release notice for the installed node, channel and
 storage profile. The reference installation is Proxmox VE 9.3.1 amd64, installed with an ext4
-host root on LVM. Select encrypted ZFS guest storage or a new three-node Ceph Tentacle cluster
-with encrypted OSDs and replicated RBD storage.
+host root on LVM. Select encrypted ZFS guest storage or a three-node Ceph Tentacle cluster
+with encrypted OSDs and replicated RBD storage. If the release notice lists your existing
+storage configuration, follow [ZFS adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md)
+or [Ceph adoption](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md).
 
 FIPS Ready is for evaluation. Obtain the licensed v5 installer and repository access from
 wolfSSL. Confirm the applicable module versions, approved services and operating environment
@@ -35,9 +37,19 @@ python3 "$installer_dir/tools/offline.py" import "$installer_dir" --online \
 ```
 
 Use the printed directory as `<release-directory>` below. Read
-`<release-directory>/repo/release.json` for the expected starting inventories and kernel,
-release ID, expiry and advisory list. Confirm that the node's installed inventory matches
-a supported starting state. Keep the clock set from a trusted time source.
+`<release-directory>/repo/release.json` for the expected starting states and kernel,
+release ID, expiry and advisory list. Keep the clock set from a trusted time source.
+If the release notice documents a preflight step, run it before changing the node or
+taking guests offline. It checks the signed starting state and simulates the package
+transaction without changing installed packages or activating the release.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
+    --online --signer '<approved-fingerprint>'
+```
+
+For an earlier release that lists full inventory digests, compare the installed inventory
+with the digest for the documented starting state.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' inventory | sha256sum

@@ -35,6 +35,11 @@ and the signed FIPS Ready evaluation packages.
 
 ## Reading order
 
+For an existing Proxmox VE 9.3.1 node with an ext4/LVM host root, check whether your
+signed release notice lists your starting state. Follow the qualified [Ceph adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md)
+or [ZFS adoption](docs/_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md) guide for the
+installed storage profile.
+
 For an existing Proxmox VE 9.2 standalone LUKS or ZFS node or three-node Ceph cluster, start with
 [In-place conversion](docs/_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md). It supplies the
 preparation, package-installation order, storage conversion and key replacement for existing
