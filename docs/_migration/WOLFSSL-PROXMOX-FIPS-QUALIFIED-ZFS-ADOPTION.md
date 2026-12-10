@@ -40,22 +40,24 @@ operational headroom. Stop if the destination root or key path already exists.
 
 ## Preflight and install the signed packages
 
-Obtain the signed release notice and follow the authentication, extraction, and import
-steps for your transport. [Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
+Obtain the signed release notice and follow the authentication, extraction, import, SSH
+and Secure Boot steps for your transport. If enrollment requires a reboot, stop the guests
+for that reboot and verify the current storage before proceeding.
+[Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
 [HTTPS installer](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
 
 Run the imported tool's preflight before taking the guests down. For offline media run:
 
 ```sh
-python3 <imported-repo>/tools/offline.py preflight <imported-repo> --signer <archive-fingerprint>
+python3 '<imported-repo>/tools/offline.py' preflight '<imported-repo>' --signer '<archive-fingerprint>'
 ```
 
 Add `--online` for the HTTPS installer. Review any reported package version or storage profile
 incompatibility before proceeding. Recheck the package plan if the installed packages change.
 Let any APT or Proxmox repository refresh finish before applying the installer. If the
 installer reports a held APT lock before starting the transaction, retry after the task ends.
-Follow the selected installer guide for SSH preparation, Secure Boot enrollment, package
-application, and reboot. Shut down the guests before applying packages and keep them stopped
+Follow the selected installer guide for package application and reboot. Shut down the guests
+before applying packages and keep them stopped
 until after the storage switch and verification reboot. Record the affected guests' automatic
 startup settings and temporarily disable automatic startup during both maintenance reboots.
 

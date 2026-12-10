@@ -370,6 +370,8 @@ confirmation promptly; firmware may restart the node while the menu waits. If en
 missed and the kernel fails with `bad shim signature`, boot a stock Proxmox kernel from the
 advanced boot menu, queue the key again, and retry at the console.
 
+### Verify the running node
+
 After boot, reconnect and check:
 
 ```sh

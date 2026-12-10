@@ -13,14 +13,103 @@ after APT, including common-config-only upgrades. The manual kernel-pin and
 unused-Foundation stock-return procedures below do not apply to active encrypted
 root; do not remove its protected integration package or disable root policy.
 
+## Maintain a qualified release
+
+These steps cover qualified PVE 9.3.1 nodes installed on ext4/LVM with the ZFS or Ceph
+profile, including nodes converted through qualified adoption. Check the effective APT
+view and refresh it using the CLI or **Node > Updates > Refresh** in Proxmox. Require the
+refresh task to finish successfully.
+
+```sh
+apt-get update
+apt-get indextargets --format '$(URI)'
+apt-cache policy pve-manager
+apt-get --simulate dist-upgrade
+```
+
+The index URLs must point to the selected release's HTTPS repository or its imported
+local `file:` repository. The Proxmox repository panel can still list earlier source files
+on disk. Keep the managed sources and preferences intact. Review the simulated transaction
+before using `apt-get dist-upgrade` or starting a Proxmox upgrade. Stop on unexpected
+package changes or removals. A fully applied release can have no pending package actions.
+
+If preflight reports that local APT configuration overrides a managed setting, review the
+named setting in `/etc/apt/apt.conf` and `/etc/apt/apt.conf.d/`. Resolve the local override
+while preserving the signed sources, preferences, transaction guard and expiry checks.
+Repeat preflight. Contact wolfSSL if the setting is required by another package or your site.
+
+The active release provides a fixed package selection. Follow wolfSSL release notices for
+security updates, including updated Debian and Proxmox dependencies. Apply a signed
+successor to advance to new selected package versions. If preflight admitted an extra
+package outside the signed selection, it remains installed and outside managed updates and
+qualification. Track its advisories separately. If it requires maintenance, arrange a
+supported plan with wolfSSL before changing packages or dependencies on the node.
+
+### Prepare a qualified update
+
+Find the effective preferences file and record the running kernel. The active `release.json`
+is in the same `repo` directory as that preferences file. Read its `release_id`, `channel`,
+`profile`, `expected_kernel` and `valid_until`.
+
+```sh
+apt-config shell preferences Dir::Etc::Preferences/f
+uname -r
+dpkg --audit
+```
+
+Boot the active release's expected kernel and require an empty dpkg audit. If
+`/var/lib/wolfssl/offline/pending.json` exists, [recover the pending transaction first](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation).
+Retain the original staged release directory and active APT settings. Record the existing
+storage and guest configuration. Confirm successful off-node backup and restore, retain access
+to storage keys, and keep the previous trusted kernel and matching modules.
+
+| Installed release | Update to v2.2.1 |
+| --- | --- |
+| v2.2.0 | Apply v2.2.1 directly, including when v2.2.0's active metadata has expired. |
+| v2.1.0, v2.1.1 or v2.1.2 | Apply [v2.2.0](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases/tag/v2.2.0) while its signed metadata is valid. Boot and verify v2.2.0 before applying v2.2.1. |
+| Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
+
+Keep the channel and storage profile. Use the verified notice for each target release and
+require its installer preflight to succeed for the actual installed package state. If the
+active metadata expires with a clean package state, ordinary APT and Proxmox refreshes
+reject it. Import and apply a current release that admits the installed predecessor. Keep
+the node clock accurate and leave signature and date checks enabled.
+
+After preflight succeeds, finish backup jobs and shut down guests on a standalone node before
+applying and rebooting.
+For ZFS, [check the existing encrypted mounts](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update)
+before the reboot. On a Ceph cluster, use the [rolling maintenance procedure](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster),
+including guest evacuation or shutdown, Ceph stop checks and quorum. Keep the OSDs, pool and
+storage configuration in place.
+
+Follow the [HTTPS installer procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#prepare-the-node)
+or the [offline procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#acquire-and-verify-the-bundle)
+to install the successor.
+
+### Verify storage after a qualified update
+
+After reboot, confirm the expected kernel, node verification and the effective APT source
+for the successor. Keep existing storage IDs, mounts and guest configuration. On a node
+converted through adoption, use the same storage and guest acceptance checks as at cutover.
+
+- **ZFS.** Confirm the pool is online and the encrypted root's key is `available`. Check the
+  unlock service and the mount source for each required filesystem. Use `pvesm path` to
+  confirm that affected guest volumes resolve to their original storage IDs on the encrypted
+  datasets. If unlock or mount verification fails, keep the guests stopped and follow
+  [ZFS mount recovery](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#verify-reboot-and-data-access).
+- **Ceph.** Compare the FSID, OSD IDs and UUIDs, and storage configuration to the recorded
+  baseline. Require Corosync and Ceph quorum, the expected OSDs up/in, `HEALTH_OK`, all PGs
+  `active+clean`, and active RBD storage. Wait for these checks and the node verifier before
+  proceeding to the next node.
+
+Check that a guest can read known application data and persist a new write on the intended
+storage. Run the APT or Proxmox refresh against the successor before returning to normal
+maintenance.
+
 ## 1. Update the installed packages
 
-For a qualified PVE 9.3.1 node, use the successor procedure for its
-[online APT repository](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#update-and-recover)
-or [offline bundle](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#update-a-node). The
-release-specific procedure also covers recovery. Channel changes and return to stock
-require a procedure qualified for the installed release. The package update commands below
-apply to the earlier APT procedure.
+This section applies to the earlier APT procedure. For a qualified release, follow
+[Maintain a qualified release](#maintain-a-qualified-release).
 
 Plan a maintenance window and confirm that backups and encryption keys are available.
 On a cluster, follow the [Cluster guide](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)

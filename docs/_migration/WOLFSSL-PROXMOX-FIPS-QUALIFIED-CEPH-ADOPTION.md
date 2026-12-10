@@ -38,20 +38,21 @@ pveceph auth status
 ```
 
 Use the signed release's transport instructions to verify and import the package
-selection on every node. Run preflight on every node before changing cluster storage.
+selection on every node. Prepare SSH and check the kernel certificate as described in
+the installer guide. If Secure Boot enrollment requires a reboot, evacuate guests from that
+node and perform the [Ceph stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster).
+Restore quorum and full redundancy before proceeding to the next node. Run preflight on
+every node before changing cluster storage.
 [Offline installer](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md) ·
 [HTTPS installer](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md)
 
 ```sh
-python3 <imported-repo>/tools/offline.py preflight <imported-repo> --signer <archive-fingerprint>
+python3 '<imported-repo>/tools/offline.py' preflight '<imported-repo>' --signer '<archive-fingerprint>'
 ```
 
 Add `--online` for the HTTPS installer. Resolve any package, held upgrade or profile
-diagnostic before taking an OSD out. Follow the selected installer guide to prepare SSH
-access, confirm the kernel certificate, and retain the verified installer for recovery.
-Let any APT or Proxmox repository refresh finish before applying packages on a node.
-If Secure Boot key enrollment requires a reboot, enroll one node at a time and restore
-full redundancy before removing storage.
+diagnostic before taking an OSD out. Retain the verified installer for recovery. Let any
+APT or Proxmox repository refresh finish before applying packages on a node.
 
 ## Prepare mixed operation
 
@@ -165,6 +166,7 @@ configuration and workloads, and restore a backup into a test guest. Run
 deployment. Check that any local storage still available for plaintext content has
 the intended content settings. Follow the same signed release path for subsequent
 package updates and restore quorum and full redundancy after each reboot.
+[Qualified release maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
 
 ## Move an existing wolfSSL cluster to managed APT
 
@@ -174,7 +176,8 @@ Ceph versions, the installed channel, the FSID, the current OSD IDs and UUIDs, a
 active RBD storage. Record `/etc/pve/ceph.conf`, `/etc/pve/corosync.conf`, and
 `/etc/pve/storage.cfg` so you can verify that the cluster retained its settings.
 
-Verify and import the qualified release, then run the signed preflight on every node.
+Verify and import the qualified release, prepare SSH and Secure Boot as above, then run
+the signed preflight on every node.
 Move any guests off the node being updated. Check `ceph osd ok-to-stop <osd-id>` and
 `ceph mon ok-to-stop "$(hostname)"`, then follow the selected installer guide to apply
 and reboot that node with its existing OSD in place. Verify the expected kernel,

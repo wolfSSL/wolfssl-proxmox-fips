@@ -85,8 +85,9 @@ repeat full verification after cluster creation.
 ## 3. Create the cluster and encrypted OSDs
 
 First create and verify the new Proxmox cluster using [Cluster, section 2](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#2-create-and-verify-the-cluster).
-All nodes must have completed sections 1–2 above. Do not initialize Ceph before that cluster
-has quorum and its corosync verification passes.
+Complete package installation and the verification reboot on each node using the applicable
+procedure in [Prepare the Ceph packages](#1-prepare-the-ceph-packages). Require cluster
+quorum and passing Corosync verification before initializing Ceph.
 
 On the first node, initialize Ceph with the planned Ceph network:
 
