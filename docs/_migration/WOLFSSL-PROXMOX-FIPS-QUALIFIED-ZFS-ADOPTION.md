@@ -161,10 +161,16 @@ unlocks and the storage is active. Check the unlock service journal and use
 dataset for each required filesystem. If a mount path contains files from another filesystem,
 preserve them and resolve the conflict before retrying. Restore the recorded automatic startup
 settings only after repeating the Proxmox volume-path and mount-source checks above. Compare
-the guest configurations with the recorded copies. Restrict unencrypted guest and backup
-destinations before starting the guests. Check for existing volumes and backup jobs before
-changing storage content settings or disabling an unused storage.
-[Register encrypted Proxmox storage](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md#4-register-encrypted-proxmox-storage)
+the guest configurations with the recorded copies. Preserve the converted storage IDs.
+Restrict unencrypted guest and backup destinations before starting the guests. Confirm that
+no volumes or backup jobs still use a destination before changing its content settings or
+disabling it. For installer-created storage, retain only ISO and container templates on
+`local` and disable an unused `local-lvm` if it exists.
+
+```sh
+pvesm set local --content iso,vztmpl
+pvesm set local-lvm --disable 1
+```
 
 Start the guests. Repeat application
 and data checks with the usual guest user identities, including required ACL and xattr
