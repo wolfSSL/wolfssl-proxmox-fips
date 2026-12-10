@@ -63,6 +63,19 @@ Retain the original staged release directory and active APT settings. Record the
 storage and guest configuration. Confirm successful off-node backup and restore, retain access
 to storage keys, and keep the previous trusted kernel and matching modules.
 
+Check available space with `df -h /var/tmp /var/lib /boot`. Allow for the downloaded archive,
+its extraction, the imported release, package downloads and the new kernel and initramfs.
+Ceph also needs enough free space on the monitor filesystem. Check `df -h /var/lib/ceph`
+on each monitor node and require `HEALTH_OK` after all imports, before disrupting any node.
+
+To reclaim space between releases, keep verified off-node copies and retire only inactive
+staged releases older than the previous release. Use the active APT selector above to
+identify the active directory. Keep that directory, the previous release directory and any
+directory required by recovery. You can also retire a preflight-only import when it has
+never been active and no planned operation uses it. Wait until package writers have
+finished. If a pending transaction exists, leave all staged directories in place and
+recover the transaction first.
+
 | Installed release | Update to v2.2.1 |
 | --- | --- |
 | v2.2.0 | Apply v2.2.1 directly, including when v2.2.0's active metadata has expired. |
