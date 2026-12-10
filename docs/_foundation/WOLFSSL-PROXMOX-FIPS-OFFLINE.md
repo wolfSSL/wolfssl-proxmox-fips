@@ -163,6 +163,7 @@ inventory named for that installation. Use the same channel and storage profile.
 guests, verify an off-node restore, and retain the previous trusted kernel and its modules.
 On Ceph, follow the [cluster maintenance checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md)
 and update one node at a time. Verify quorum and redundancy before proceeding to the next node.
+For an existing wolfZFS node, [check its encrypted mounts before rebooting](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update).
 
 Repeat the verification, import and apply steps for the new release. Reboot and repeat the
 kernel and verifier checks. Keep the existing storage and cluster configuration. Confirm

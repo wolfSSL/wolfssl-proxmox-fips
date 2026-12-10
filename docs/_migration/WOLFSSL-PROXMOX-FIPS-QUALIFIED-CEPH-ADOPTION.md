@@ -3,7 +3,7 @@
 Use this procedure when the signed release notice lists existing Ceph adoption for your
 starting state. It covers Proxmox VE 9.3.1 amd64 with ext4/LVM host roots and Tentacle
 20.2.5. Use the same Ready or licensed v5 release across the cluster. The starting
-cluster has three monitor and OSD hosts with synchronized clocks, replicated RBD guest
+cluster has three IPv4 monitor and OSD hosts with synchronized clocks, replicated RBD guest
 storage, and one dedicated whole-device OSD on each host. This procedure covers RBD
 guests outside HA, with BlueStore data and metadata on each OSD device. Stock
 unencrypted and stock LUKS-encrypted OSDs are replaced one host at
@@ -23,13 +23,15 @@ usable space for recovery. Confirm a manager standby on another node. Identify e
 and persistent backing device. Keep external clients and their credential owners in the
 maintenance plan and confirm the current monitor and service-key state.
 Require existing Ceph keys to use `aes256k` with no pending keys and Proxmox RBD storage
-to use `client.admin`.
+to use `client.admin`. Use a separate conversion procedure for clusters with CephFS or
+metadata servers.
 
 ```sh
 pvecm status
 ceph fsid
 ceph versions
 ceph -s
+ceph fs ls
 ceph osd pool ls detail
 ceph osd crush rule dump
 pveceph auth status
@@ -48,8 +50,8 @@ Add `--online` for the HTTPS installer. Resolve any package, held upgrade or pro
 diagnostic before taking an OSD out. Follow the selected installer guide to prepare SSH
 access, confirm the kernel certificate, and retain the verified installer for recovery.
 Let any APT or Proxmox repository refresh finish before applying packages on a node.
-If enrollment requires a reboot, enroll one node at a time and restore full redundancy
-before removing storage.
+If Secure Boot key enrollment requires a reboot, enroll one node at a time and restore
+full redundancy before removing storage.
 
 ## Prepare mixed operation
 
@@ -78,6 +80,11 @@ VMs, containers and every managed volume are available on the destination.
 qm migrate <vmid> <target-node> --online
 pct migrate <ctid> <target-node> --restart
 ```
+
+Before taking the OSD out, repeat the signed preflight on this node with the selected
+transport. Confirm that the release remains valid through its expected package operation
+and that HTTPS access still works if used. If preflight refuses the plan, keep the OSD
+in service while resolving the error.
 
 Identify the evacuated node's OSD and match it to the recorded backing device.
 Require `ok_to_stop` and zero unsafe PGs before marking the OSD out and stopping it.
@@ -118,8 +125,9 @@ selected installer guide. Run `ceph mon ok-to-stop "$(hostname)"` before reboot.
 Require the expected kernel and active FIPS mode after reboot. Verify Corosync
 quorum, the monitor and manager services, and administrative SSH.
 
-On the existing cluster, create the encrypted OSD directly on the verified cleared
-device. Use the deployment guide's OSD header checks to confirm the cipher and
+On the existing cluster, compare the cleared device's persistent identifier with the
+one you recorded before reboot, then create the encrypted OSD. Use the deployment
+guide's OSD header checks to confirm the cipher and
 PBKDF2 keyslots.
 [Encrypted OSD creation and header checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
 

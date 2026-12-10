@@ -29,7 +29,7 @@ for any of those dependencies before changing the affected storage.
 ```sh
 zpool status <pool>
 zfs list -t filesystem,volume,snapshot -r <source-root>
-zfs get -r encryption,encryptionroot,origin,refquota,refreservation,canmount,mountpoint,zoned,overlay <source-root>
+zfs get -r encryption,encryptionroot,origin,refquota,refreservation,canmount,mountpoint,zoned,overlay,readonly,acltype,xattr <source-root>
 pvesm status
 ```
 
@@ -98,39 +98,58 @@ zfs send -I <source-child>@<oldest-snapshot> <source-child>@adoption-cutover \
 ```
 
 Verify the required snapshots on the destination. Compare each snapshot GUID with its source
-and require the new encryption root on every received dataset. Reapply recorded filesystem
-quotas and verify zvol sizes and reservations. For each filesystem required at startup, use a
+and require the new encryption root on every received dataset. Reapply each source filesystem's
+effective `acltype` and `xattr` values and its recorded quotas before mounting the received
+filesystem. Verify zvol sizes and reservations. For each filesystem required at startup, use a
 unique absolute mountpoint within the destination tree, `canmount=on`, `zoned=off` and
 `overlay=off`. Confirm the paths are unoccupied before mounting. Use a separate procedure
 for legacy mounts, manual mounts, or delegated filesystems. Mount the destination filesystems
 and verify any files that also move outside the Proxmox guest volumes.
 
 ```sh
-zfs get -r canmount,mountpoint,zoned,overlay <destination-root>
+zfs set acltype=<recorded-acltype> xattr=<recorded-xattr> <destination-filesystem>
+zfs get -r canmount,mountpoint,zoned,overlay,acltype,xattr <destination-root>
 ```
-Compare the source and destination before removing any source data.
+Compare the source and destination. Keep the affected source root and its direct child
+filesystems read-only after the final snapshot. Record their original `readonly` values and
+property sources so you can undo the setting if you revert the storage switch.
+
+```sh
+zfs set readonly=on <source-root>
+zfs set readonly=on <source-child-filesystem>
+```
 
 Keep a copy of `/etc/pve/storage.cfg` before switching storage. Re-register each affected
 storage ID with the same name, content and applicable options, pointing it at the new pool
-dataset or directory. The example covers a ZFS storage ID accepting images and containers
-and an ancillary directory ID accepting backups and ISO files. Include the previously
-recorded options for your storage. Require the specified directory to be mounted from
-the intended encrypted dataset.
+dataset or directory. Set the `zfspool` storage's `mountpoint` to the root of the new tree.
+Proxmox uses that setting to locate container volumes. Give the ancillary directory storage
+the mount path of its own destination dataset. Retain other applicable options. In the
+example, `<destination-root-mount>` is the absolute filesystem mountpoint of
+`<destination-root>`, and `<destination-directory-mount>` is the mountpoint of the encrypted
+backup and ISO filesystem. Verify both sources before changing storage registrations.
 
 ```sh
 cp /etc/pve/storage.cfg /root/storage.cfg.before-zfs-adoption
-findmnt --mountpoint <destination-mount>
+findmnt --mountpoint <destination-root-mount>
+findmnt --mountpoint <destination-directory-mount>
 pvesm remove <zfs-storage-id>
-pvesm add zfspool <zfs-storage-id> --pool <destination-root> --content images,rootdir
+pvesm add zfspool <zfs-storage-id> --pool <destination-root> --mountpoint <destination-root-mount> --content images,rootdir
 pvesm remove <directory-storage-id>
-pvesm add dir <directory-storage-id> --path <destination-mount> --content backup,iso --is_mountpoint 1
+pvesm add dir <directory-storage-id> --path <destination-directory-mount> --content backup,iso --is_mountpoint 1
 pvesm status
 ```
 
 If registration fails, restore the saved storage configuration while the guests remain
-stopped and check the original storage. Confirm that Proxmox resolves
-every existing guest volume under its original storage ID and that the guest configurations
-match the recorded copies.
+stopped and check the original storage. For each container volume, including extra mount-point
+volumes, use its full volume ID to check the actual path and mount source. Require `SOURCE` to
+be that volume's received dataset and the path to be beneath `<destination-root-mount>`.
+For each VM volume, use `pvesm path` and verify it points to the zvol in `<destination-root>`.
+Confirm the guest configurations still reference their original storage and volume IDs.
+
+```sh
+container_path=$(pvesm path <container-volume-id>) && findmnt -n -o SOURCE,TARGET --target "$container_path"
+pvesm path <vm-volume-id>
+```
 
 ## Verify reboot and data access
 
@@ -139,14 +158,18 @@ unlocks and the storage is active. Check the unlock service journal and use
 `findmnt --mountpoint <destination-mount>` to confirm the source is the intended encrypted
 dataset for each required filesystem. If a mount path contains files from another filesystem,
 preserve them and resolve the conflict before retrying. Restore the recorded automatic startup
-settings, compare the guest configurations with the recorded copies, and start the guests.
-Repeat the application and data checks. Verify a backup and restore before retiring the
-source datasets and keys.
+settings only after repeating the Proxmox volume-path and mount-source checks above. Compare
+the guest configurations with the recorded copies and start the guests. Repeat application
+and data checks with the usual guest user identities, including required ACL and xattr
+behavior. Confirm a new test write reaches the destination. Verify a backup and restore
+before retiring the source datasets and keys.
 
 If the root does not unlock, leave the guests stopped. Restore the protected raw key to
 its configured path with owner-only permissions. Check the unlock service and confirm the
 expected datasets are mounted before starting guests. The retained source is a rollback
-point for the storage switch until the guests write to the destination. After new writes,
+point for the storage switch until the guests write to the destination. For a rollback,
+keep automatic startup disabled, restore the source `readonly` settings, and verify the
+original mounts and volume paths before manually starting any guests. After new writes,
 use a verified backup or reconcile those changes before reverting.
 
 Use an encrypted off-node backup and verify restore before putting the new storage into
@@ -154,3 +177,13 @@ service. Use the selected signed release path for subsequent maintenance.
 [Test backup and restore](../_shared/WOLFSSL-PROXMOX-FIPS-BACKUP.md#4-test-backup-and-restore) ·
 [Offline updates](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#update-a-node) ·
 [HTTPS updates](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#update-and-recover)
+
+## Check existing encrypted mounts before a package update
+
+The updated ZFS package mounts automatically managed child filesystems that inherit the
+unlock root's key before the guests start. Before rebooting, check the configured
+mountpoints of those filesystems. For each currently unmounted filesystem, check the
+underlying directory for files and preserve any data already there before mounting the
+dataset. Resolve duplicate paths and leave `overlay=off` for mounts required at startup.
+If a mount fails at boot, keep the guests stopped and use the journal and `findmnt` to
+check the mount sources before retrying.

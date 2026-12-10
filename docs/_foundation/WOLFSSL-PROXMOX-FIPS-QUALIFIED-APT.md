@@ -99,6 +99,7 @@ Use a release for the installed channel and profile that lists the current packa
 and release, when already managed, as a supported starting state. Confirm the digest and signer
 through the release channel. Review the advisories and expiry, check the off-node guest and
 boot-disk backups, and retain the previously trusted kernel and matching modules.
+For an existing wolfZFS node, [check its encrypted mounts before rebooting](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update).
 
 Repeat the download, import and apply steps, then reboot. Keep the existing storage and
 cluster configuration. On a Ceph cluster, update one node at a time and verify quorum and
