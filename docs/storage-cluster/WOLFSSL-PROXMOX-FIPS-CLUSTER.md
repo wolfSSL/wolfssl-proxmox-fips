@@ -208,9 +208,13 @@ libraries; installed package versions alone do not establish activation.
 
 ### Prepare a Ceph node for maintenance
 
-Service one node at a time. For a three-node RBD cluster with one OSD per host, start with
-all nodes online and full Corosync and Ceph quorum. Finish active backup and replication
-jobs and pause scheduled jobs. Record the FSID, OSD IDs and UUIDs, and storage configuration.
+Rolling package and kernel updates support Proxmox HA for VMs and containers on qualified
+three-node IPv4 Ceph RBD clusters with one OSD per host, running PVE 9.3.1 amd64 with
+ext4/LVM host roots.
+
+Service one node at a time. Start with all nodes online and full Corosync and Ceph quorum.
+Finish active backup and replication jobs and pause scheduled jobs. Record the FSID,
+OSD IDs and UUIDs, and storage configuration.
 
 ```sh
 pvecm status
