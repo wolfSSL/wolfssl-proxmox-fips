@@ -206,19 +206,103 @@ and wait for quorum and verification to recover before continuing. Keep console 
 provider or boot recovery. Restarting services or rebooting is required to activate new
 libraries; installed package versions alone do not establish activation.
 
-For Ceph, require clean placement groups before maintenance and use Ceph's stop checks before
-rebooting an OSD/monitor node:
+### Prepare a Ceph node for maintenance
+
+Rolling package and kernel updates support Proxmox HA for VMs and containers on qualified
+three-node IPv4 Ceph RBD clusters with one OSD per host, running PVE 9.3.1 amd64 with
+ext4/LVM host roots.
+
+Service one node at a time. Start with all nodes online and full Corosync and Ceph quorum.
+Finish active backup and replication jobs and pause scheduled jobs. Record the FSID,
+OSD IDs and UUIDs, and storage configuration.
 
 ```sh
+pvecm status
 ceph -s
-ceph osd ok-to-stop $(ceph osd ls-tree $(hostname))
-ceph mon ok-to-stop $(hostname)
+ceph fsid
+ceph osd dump -f json
 ```
 
-Run only the checks for roles hosted on that node, and proceed only when each applicable
-check succeeds. After reboot, require quorum, all expected OSDs up/in, the node's managers and
-metadata servers listed by `ceph -s`, clean placement groups and successful verification with
-`wolfssl-fips-pve-verify --ceph-cluster` before rebooting the next member.
+For HA, confirm no other node is in maintenance mode. Record requested states and
+placement. Check that eligible destinations have the required capacity, RBD access and
+networks. [Proxmox HA maintenance controls](https://pve.proxmox.com/pve-docs/chapter-ha-manager.html#ha_manager_node_maintenance)
+
+```sh
+ha-manager config
+ha-manager rules config
+ha-manager status
+```
+
+Request `stopped` for each HA guest that must be shut down for maintenance. Use its HA
+resource ID as `<resource-id>`, for example `vm:100` or `ct:101`. Confirm the stop in
+both HA and the VM or container status before enabling maintenance mode.
+
+```sh
+ha-manager set <resource-id> --state stopped
+ha-manager status
+```
+
+Leave other requested states in effect. Enable maintenance mode on the node being
+serviced, using its name as `<node>`.
+
+```sh
+ha-manager crm-command node-maintenance enable <node>
+ha-manager status
+```
+
+Wait for HA to report maintenance mode and finish evacuating the node. Allow for container
+restart during relocation. Resolve HA errors and verify placement and application access.
+If placement fails, keep the node online until an eligible destination is available or
+request `stopped` and confirm the guest has shut down.
+[Quiesce locally managed guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#quiesce-locally-managed-guests).
+Check with `qm list` and `pct list` that the target has no running guests.
+
+#### Check that the node can stop
+
+Require Corosync quorum, `HEALTH_OK`, `active+clean` PGs and a Ceph manager available on a
+surviving node. Use `ceph osd tree` and `ceph mon dump` to identify the target's
+`<osd-id>` and `<mon-id>`. Require the applicable checks to pass before apply and
+immediately before reboot, including an enrollment or recovery reboot.
+
+```sh
+pvecm status
+ceph -s
+ceph osd ok-to-stop <osd-id>
+ceph mon ok-to-stop <mon-id>
+```
+
+Keep HA maintenance mode and requested stops in effect through apply and reboot.
+If apply is interrupted, follow
+[package recovery](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
+before updating another node.
+
+### Verify Ceph and restore HA
+
+Confirm the intended kernel, full Corosync and Ceph quorum, the expected managers, all
+OSDs up/in, `HEALTH_OK`, `active+clean` PGs and active RBD storage. Compare the FSID,
+OSD IDs and UUIDs, and storage configuration with the recorded values. Require
+`wolfssl-fips-pve-verify --ceph-cluster` to succeed before restoring HA or moving to
+another node.
+
+If you enabled maintenance mode, check from a surviving node that it is still in effect
+and that held guests are stopped. Clear maintenance mode, then wait for HA to confirm
+and finish any return migrations before restoring requested states.
+
+```sh
+ha-manager crm-command node-maintenance disable <node>
+ha-manager status
+```
+
+For each changed resource, use its original requested state as `<recorded-state>`.
+Verify that the guests reach their intended states and placements.
+
+```sh
+ha-manager set <resource-id> --state <recorded-state>
+ha-manager config
+ha-manager status
+```
+
+### Shut down the whole cluster
 
 For a full shutdown, follow Proxmox's
 [Ceph HCI shutdown sequence](https://pve.proxmox.com/pve-docs/chapter-pveceph.html#pveceph_shutdown)
