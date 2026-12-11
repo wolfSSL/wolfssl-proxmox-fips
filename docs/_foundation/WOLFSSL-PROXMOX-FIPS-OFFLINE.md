@@ -82,14 +82,15 @@ mokutil --timeout -1
 mokutil --import '<release-directory>/repo/kernel-signing.der'
 ```
 
-On an existing Ceph cluster, enroll one node at a time. Before the enrollment reboot,
+On an existing qualified Ceph cluster, enroll one node at a time. Before the enrollment reboot,
 [prepare the node for rolling maintenance](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance).
+For conversion, use the [Ceph adoption reboot checks](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-CEPH-ADOPTION.md#check-quorum-redundancy-and-the-packages).
 Reboot before applying packages. At the console, choose **Enroll MOK** in
 **Perform MOK management**. View the certificate and compare its fingerprint with the
 one you printed. Select **Continue** and **Yes**, enter the enrollment password, then
 select **Reboot**. Boot the kernel in use before enrollment. Run `mokutil --test-key` again
 with the bundled certificate path. Require `is already enrolled` or `is already in db`.
-For an existing Ceph cluster,
+For an existing qualified Ceph cluster,
 [verify Ceph and restore HA](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#verify-ceph-and-restore-ha),
 then [restore guest operation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#restore-guest-operation)
 before moving to another node.
@@ -113,7 +114,7 @@ Repeat preflight after any package state change.
 ## Apply the release
 
 Use the node console. Stop concurrent package writers and wait for APT and dpkg to finish.
-For a qualified update, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
+When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \

@@ -91,7 +91,7 @@ Repeat preflight after any package or repository access change.
 ## Apply the release
 
 Use the node console. Stop concurrent package writers and wait for APT and dpkg to finish.
-For a qualified update, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
+When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 The installer activates the signed package selection from the release repository.
 
 ```sh
