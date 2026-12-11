@@ -247,9 +247,9 @@ ha-manager status
 ```
 
 Wait for HA to report maintenance mode and finish evacuating the node. Allow for container
-restart during relocation. Verify placement and application access. If placement fails,
-keep the node online until an eligible destination is available or request `stopped`
-and confirm the guest has shut down.
+restart during relocation. Resolve HA errors and verify placement and application access.
+If placement fails, keep the node online until an eligible destination is available or
+request `stopped` and confirm the guest has shut down.
 [Quiesce locally managed guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#quiesce-locally-managed-guests).
 Check with `qm list` and `pct list` that the target has no running guests.
 

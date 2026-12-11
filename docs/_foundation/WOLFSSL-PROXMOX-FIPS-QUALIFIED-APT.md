@@ -13,6 +13,7 @@ against the module Security Policy before relying on licensed operation.
 
 ## Verify the release notice
 
+For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update).
 Open the target [GitHub release](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases)
 and select your channel. Download `RELEASE.md` and `RELEASE.md.gpg` from the same directory
 and the archive keyring package linked in the notice or release page. Obtain the approved
@@ -40,8 +41,7 @@ starting states, advisories and UTC expiry. Use the guide supplied with the targ
 Have console access and prepare ECDSA or RSA management access as described in
 [Foundation](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access). Check that the node has
 access to the HTTPS repository in the release notice. Use the same channel on each cluster
-node. For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
-before importing the successor.
+node.
 
 For a licensed repository requiring credentials, create or update
 `/etc/apt/auth.conf.d/wolfssl-qualified.conf` as root with mode `0600`. Use the HTTPS host and
@@ -90,7 +90,8 @@ Repeat preflight after any package or repository access change.
 
 ## Apply the release
 
-Use the node console. Stop concurrent package writers and wait for APT and dpkg to finish.
+Use the node console for apply and reboot. Stop concurrent package writers and wait for
+APT and dpkg to finish.
 When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 The installer activates the signed package selection from the release repository.
 
