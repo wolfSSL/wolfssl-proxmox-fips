@@ -13,12 +13,11 @@ against the module Security Policy before relying on licensed operation.
 
 ## Verify the release notice
 
-Open the target release on the [GitHub releases page](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases).
-Follow the link for your channel. Download `RELEASE.md`, its detached signature
-`RELEASE.md.gpg` from the same directory, and the archive keyring package linked in the
-notice or on the release page. Obtain the approved signer fingerprint and installer digest
-through your wolfSSL release channel. For licensed v5, use the access instructions supplied
-with your entitlement.
+Open the target [GitHub release](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases)
+and select your channel. Download `RELEASE.md` and `RELEASE.md.gpg` from the same directory
+and the archive keyring package linked in the notice or release page. Obtain the approved
+signer fingerprint and archive digest through your wolfSSL release channel. For licensed v5,
+use your entitlement's access instructions.
 
 Verify the notice on a system with `dpkg-deb`, `tar` and `gpgv`. Use `<keyring.deb>` for the
 downloaded archive keyring package. Run the commands in the directory containing the downloads.
@@ -31,11 +30,10 @@ gpgv --status-fd 1 --keyring "$PWD/wolfssl-fips-eval-archive-keyring.gpg" \
     RELEASE.md.gpg RELEASE.md
 ```
 
-Require `gpgv` to succeed and the fingerprint following `VALIDSIG` to match the approved
-signer. When the notice supplies a keyring package SHA-256, require the downloaded
-`.deb` to match it. Choose the download for the installed channel, storage profile and delivery mode.
-Check the starting states, advisories and UTC expiry in the verified notice. Use the guide
-supplied with the target release.
+Require a successful `gpgv` check and a matching approved fingerprint after `VALIDSIG`.
+If the verified notice lists a keyring package SHA-256, check the downloaded `.deb` against
+it. Select the archive for your channel, profile and delivery mode. Check the supported
+starting states, advisories and UTC expiry. Use the guide supplied with the target release.
 
 ## Prepare the node
 
@@ -72,9 +70,7 @@ Use the printed directory as `<release-directory>` below. Read
 `<release-directory>/repo/release.json` for the expected starting states and kernel,
 release ID, expiry and advisory list. Keep the clock set from a trusted time source.
 
-Follow [Prepare Secure Boot](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#prepare-secure-boot) for the
-certificate at `<release-directory>/repo/kernel-signing.der`. If an enrollment is needed,
-follow that procedure before preflight, including the Ceph preparation before any reboot.
+[Prepare Secure Boot](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#prepare-secure-boot) before preflight.
 
 ## Run preflight
 
@@ -94,15 +90,9 @@ Repeat preflight after any package or repository access change.
 
 ## Apply the release
 
-Stop concurrent package writers and close GUI and terminal package tasks. Wait for current
-APT and dpkg operations to finish. For a rolling update of a qualified Ceph node that keeps
-its OSDs, complete
-[rolling maintenance preparation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance)
-before running `apply`. For qualified ZFS updates,
-[quiesce locally managed guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#quiesce-locally-managed-guests).
-Use the node console for the following step and the first reboot.
-The installer downloads the signed package selection from the release repository and
-activates its preferences for ordinary APT and Proxmox updates.
+Use the node console. Stop concurrent package writers and wait for APT and dpkg to finish.
+For a qualified update, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
+The installer activates the signed package selection from the release repository.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \
@@ -119,10 +109,15 @@ effective package preferences. Earlier sources and pins remain on disk outside t
 Use [ordinary APT and Proxmox maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
 after activating the release.
 
-Reboot and check the kernel against `expected_kernel` in the release metadata. Complete
+For a rolling Ceph update, [repeat the stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop)
+immediately before reboot. Reboot and check the kernel against `expected_kernel` in the
+release metadata. Complete
 [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#verify-the-running-node). Keep the
 console available and confirm the ECDSA or RSA fingerprint if SSH reports a changed or
 unknown host key. Use the [host-key verification steps](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#apply-the-release).
+
+After a qualified update, [verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
+before updating another node.
 
 On a new node, configure and verify encrypted guest storage with [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 or the [encrypted OSD and RBD procedure](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds).
@@ -133,13 +128,8 @@ backup destinations before placing guests on either profile.
 
 ## Update and recover
 
-Follow [Prepare a qualified update](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
-to identify the active release, check which transitions are supported and handle an expired
-active release. Start with [Verify the release notice](#verify-the-release-notice), then follow
-this guide through import, preflight, apply and reboot.
-For Ceph, preflight every node first. Apply and reboot one node at a time using the rolling
-maintenance checks. [Verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
-after each reboot, including on nodes converted through qualified ZFS or Ceph adoption.
+Start at [Verify the release notice](#verify-the-release-notice) and follow the procedure
+through post-reboot verification.
 
 Follow [Recover a failed maintenance operation](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
 if apply is interrupted or the host cannot boot. Keep access to the pending release's

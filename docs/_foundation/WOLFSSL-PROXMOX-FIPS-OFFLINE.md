@@ -18,11 +18,9 @@ the authorized delivery channel.
 For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update).
 On a connected workstation,
 [verify the release notice](WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#verify-the-release-notice)
-and download the offline bundle for your channel and storage profile. Check the signed UTC
-expiry before starting your site's transfer procedure. Allow time to approve the transfer,
-import the bundle and complete the package operation before that deadline. Transfer the
-bundle with its approved SHA-256, signer fingerprint and the Secure Boot certificate SHA-256
-for the selected profile. Keep a verified copy off-node.
+and download the bundle for your channel and profile. Allow time for transfer approval,
+import and apply before the signed UTC expiry. Transfer the bundle with its approved
+SHA-256, signer fingerprint and Secure Boot certificate SHA-256. Keep a verified copy off-node.
 Allow space on the node for the archive, temporary extraction, durable imported release
 and APT cache while retaining the previous release.
 
@@ -39,11 +37,9 @@ python3 "$transfer_dir/tools/offline.py" import "$transfer_dir" \
     --signer '<approved-fingerprint>'
 ```
 
-The import checks the signed file manifest, APT metadata and policy. It prints the durable
-directory for the release. In the following commands, use that directory as
-`<release-directory>`. After import, use the durable directory for preflight and apply. Remove
-the temporary extraction when you have verified the import and retained the off-node copy.
-Read the [release metadata](#review-the-release-metadata).
+Import checks the signed manifest, APT metadata and policy. Use the printed directory
+as `<release-directory>`. Remove the temporary extraction after verifying import and
+retaining the off-node copy.
 
 ## Review the release metadata
 
@@ -86,19 +82,17 @@ mokutil --timeout -1
 mokutil --import '<release-directory>/repo/kernel-signing.der'
 ```
 
-Before an enrollment reboot on Ceph, complete
-[rolling maintenance preparation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance).
+On an existing Ceph cluster, enroll one node at a time. Before the enrollment reboot,
+[prepare the node for rolling maintenance](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance).
 Reboot before applying packages. At the console, choose **Enroll MOK** in
 **Perform MOK management**. View the certificate and compare its fingerprint with the
 one you printed. Select **Continue** and **Yes**, enter the enrollment password, then
 select **Reboot**. Boot the kernel in use before enrollment. Run `mokutil --test-key` again
-with the bundled certificate path. Require `is already enrolled` or `is already in db` before applying
-the release. On an existing Ceph cluster, complete enrollment one node at a time.
-After each enrollment reboot, verify the active kernel and restore full cluster health.
-Clear any HA maintenance mode, wait for HA to settle, and restore the recorded guest
-startup and requested HA states before moving to another node. Resume paused jobs
-when the maintenance window ends. Complete enrollment and preflight for all nodes before
-starting the rolling package update.
+with the bundled certificate path. Require `is already enrolled` or `is already in db`.
+For an existing Ceph cluster,
+[verify Ceph and restore HA](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#verify-ceph-and-restore-ha),
+then [restore guest operation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#restore-guest-operation)
+before moving to another node.
 
 ## Run preflight
 
@@ -118,14 +112,8 @@ Repeat preflight after any package state change.
 
 ## Apply the release
 
-Use the node console. Close package management sessions, stop concurrent package writers and
-wait for any active APT or dpkg operation to finish. Schedule a reboot and verify console
-access before applying the release. If the node is enrolled in a qualified release, follow
-[Update a node](#update-a-node) to prepare the existing node.
-For a rolling update of a qualified Ceph node that keeps its OSDs, complete
-[rolling maintenance preparation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance)
-before running `apply`. For qualified ZFS updates,
-[quiesce locally managed guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#quiesce-locally-managed-guests).
+Use the node console. Stop concurrent package writers and wait for APT and dpkg to finish.
+For a qualified update, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \
@@ -146,7 +134,9 @@ configured sources and package pins remain on disk outside the effective APT con
 Use [ordinary APT and Proxmox maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
 after activating the release.
 
-Reboot. Compare `uname -r` with `expected_kernel` in the release metadata. Check Secure Boot
+For a rolling Ceph update, [repeat the stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop)
+immediately before reboot. Reboot and compare `uname -r` with `expected_kernel` in the
+release metadata. Check Secure Boot
 with `mokutil --sb-state` when enabled and kernel FIPS mode with
 `cat /proc/sys/crypto/fips_enabled`. Check the kernel, provider, SSH and management services
 as described in [Foundation verification](WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#verify-the-running-node).
@@ -164,6 +154,9 @@ If the client refuses the connection because of a changed host key, run `ssh-key
 on the management host using the entry shown by the client, then reconnect. Accept the offered
 host key only if its fingerprint matches the console output for that key type.
 
+After a qualified update, [verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
+before updating another node.
+
 On a new node, follow [ZFS Deployment](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md)
 for encrypted guest storage. For Ceph, read [Cluster planning](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#1-plan-the-cluster),
 form the new all-wolfSSL Proxmox cluster and use the encrypted OSD and RBD portions of
@@ -177,13 +170,8 @@ Configure and check backup destinations with the [Backup guide](../_shared/WOLFS
 
 ## Update a node
 
-Follow [Prepare a qualified update](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update)
-to identify the active release, check which transitions are supported and handle an expired
-active release. Verify, transfer and import the successor, run preflight, then follow
-[Apply the release](#apply-the-release). For Ceph, preflight every node first. Apply and reboot
-one node at a time using the rolling maintenance checks.
-[Verify storage and guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#verify-storage-after-a-qualified-update)
-after each reboot, including on nodes converted through qualified ZFS or Ceph adoption.
+Start at [Acquire and verify the bundle](#acquire-and-verify-the-bundle) and follow the
+procedure through post-reboot verification.
 
 ## Recover a failed maintenance operation
 
@@ -225,9 +213,9 @@ Require successful resume and an empty `dpkg --audit` before rebooting into the 
 kernel. If the recovered release has expired, apply a valid supported successor before
 resuming normal package maintenance. If resume stops, retain the logs and contact wolfSSL.
 
-During Ceph rolling maintenance, check quorum and any HA maintenance mode and requested
-stops from a surviving node before a recovery reboot. Keep the maintenance mode and guest
-holds in effect until the intended kernel and storage pass verification.
+During Ceph rolling maintenance, confirm HA maintenance mode and requested stops from a
+surviving node where applicable. [Repeat the stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop)
+before reboot and keep HA holds in effect through kernel and storage verification.
 
 If a candidate kernel cannot start, use the console GRUB menu to select the previous trusted
 wolfSSL kernel with its matching modules. Under **Advanced options for Proxmox VE GNU/Linux**,
@@ -251,8 +239,7 @@ the surviving nodes have quorum and restore one node at a time.
    release. On Ceph, check that the original OSDs return and the cluster is healthy. On ZFS,
    verify pool import, dataset key availability and the configured unlock service.
 4. Apply any needed release transition listed for the recovered state. Boot the intended
-   kernel and verify storage before restoring guest startup. For HA-managed Ceph guests,
-   follow [Restore HA operation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#restore-ha-operation).
-   Restore the recorded **Start at boot** settings for locally managed guests. Read known
-   guest data and confirm a new write persists across reboot
-   before restoring normal service.
+   kernel and verify storage. On Ceph,
+   [verify Ceph and restore HA](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#verify-ceph-and-restore-ha).
+   [Restore guest operation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#restore-guest-operation)
+   and confirm new guest writes persist across reboot.

@@ -106,10 +106,20 @@ recover the transaction first.
 | Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
 
 Keep the channel and storage profile. Use the verified notice for each target release and
-require its installer preflight to succeed for the actual installed package state. If the
-active metadata expires with a clean package state, ordinary APT and Proxmox refreshes
-reject it. Import and apply a current release that admits the installed predecessor. Keep
-the node clock accurate and leave signature and date checks enabled.
+keep signature and date checks enabled. If the active release has expired and no transaction
+is pending, update to a current release that accepts the installed predecessor. Start with
+[HTTPS acquisition](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#verify-the-release-notice)
+or [offline acquisition](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#acquire-and-verify-the-bundle).
+Import the successor, complete any required Secure Boot enrollment and run preflight using the
+directory printed by import.
+
+### Prepare the node for apply
+
+Require successful preflight. On Ceph, preflight every node before applying the successor
+to the first node. Keep the OSDs, pool and storage configuration in place and
+[prepare each node for rolling maintenance](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance).
+On ZFS, [quiesce locally managed guests](#quiesce-locally-managed-guests) and
+[check the existing encrypted mounts](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update).
 
 ### Quiesce locally managed guests
 
@@ -119,21 +129,6 @@ verify application access there. These steps also apply to HA resources set to `
 For each locally managed guest that will remain on the node, record its **Start at boot**
 setting, disable automatic startup and shut it down. Keep the recorded settings until the
 kernel and storage checks pass.
-
-### Apply a qualified update
-
-Run the installer preflight before disrupting guests for the package transaction. On Ceph,
-preflight every node before starting the first package update. For a rolling Ceph update,
-complete [rolling maintenance preparation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance)
-before applying packages or rebooting. Keep the OSDs, pool and storage configuration in place.
-On other nodes, [quiesce locally managed guests](#quiesce-locally-managed-guests).
-
-For ZFS, [check the existing encrypted mounts](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#check-existing-encrypted-mounts-before-a-package-update)
-before the reboot.
-
-Follow the [HTTPS apply procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#apply-the-release)
-or the [offline apply procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#apply-the-release)
-to install the successor.
 
 ### Verify storage after a qualified update
 
@@ -146,17 +141,17 @@ converted through adoption, use the same storage and guest acceptance checks as 
   confirm that affected guest volumes resolve to their original storage IDs on the encrypted
   datasets. If unlock or mount verification fails, keep the guests stopped and follow
   [ZFS mount recovery](../_migration/WOLFSSL-PROXMOX-FIPS-QUALIFIED-ZFS-ADOPTION.md#verify-reboot-and-data-access).
-- **Ceph.** Compare the FSID, OSD IDs and UUIDs, and storage configuration to the recorded
-  baseline. Require Corosync and Ceph quorum, the expected OSDs up/in, `HEALTH_OK`, all PGs
-  `active+clean`, and active RBD storage. Require `wolfssl-fips-pve-verify --ceph-cluster`
-  to succeed before proceeding to the next node.
+- **Ceph.** [Verify Ceph and restore HA](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#verify-ceph-and-restore-ha).
 
-After the kernel and storage checks pass, restore the recorded **Start at boot** settings
-and start the locally managed guests that are meant to be running. For HA-managed
-guests, follow [Restore HA operation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#restore-ha-operation).
-Check that a guest can read known application data and persist a new write on the intended
-storage. Run the APT or Proxmox refresh against the successor. Resume paused jobs when
-the maintenance window is complete.
+[Restore guest operation](#restore-guest-operation), then run the APT or Proxmox refresh
+against the successor.
+
+### Restore guest operation
+
+After kernel and storage verification, restore the recorded **Start at boot** settings and
+start any locally managed guests that should be running. Verify that affected guests can
+read known application data and persist a new write on the intended storage. Resume paused
+jobs at the end of the maintenance window.
 
 ## 1. Update the installed packages
 
