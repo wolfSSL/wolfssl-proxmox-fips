@@ -105,13 +105,18 @@ recover the transaction first.
 | v2.1.0, v2.1.1 or v2.1.2 | Apply [v2.2.0](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases/tag/v2.2.0) while its signed metadata is valid. Boot and verify v2.2.0 before applying v2.2.1. |
 | Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
 
-Keep the channel and storage profile. Use the verified notice for each target release and
-keep signature and date checks enabled. If the active release has expired and no transaction
-is pending, update to a current release that accepts the installed predecessor. Start with
+Keep the channel and storage profile. If the active release has expired and no transaction
+is pending, update to a current release that accepts the installed predecessor. Keep
+signature and date checks enabled.
+
+### Install the successor
+
+After preparation, start with
 [HTTPS acquisition](../_foundation/WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md#verify-the-release-notice)
 or [offline acquisition](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#acquire-and-verify-the-bundle).
-Import the successor, complete any required Secure Boot enrollment and run preflight using the
-directory printed by import.
+Follow that guide through import, any required Secure Boot enrollment, preflight, apply
+and post-reboot verification. Use the directory printed by the successor import for
+preflight and apply.
 
 ### Prepare the node for apply
 
