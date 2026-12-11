@@ -72,8 +72,8 @@ Check available space with `df -h /var/tmp /var/lib /boot`. Allow for the downlo
 its extraction, the imported release, package downloads and the new kernel and initramfs.
 On each Ceph monitor, check `df -h /var/lib/ceph` and
 `ceph config get mon mon_data_avail_warn`. After removing the installer extraction and
-before apply, allow about 4 GiB for the v2.2.1 package changes and leave free space above the
-monitor warning threshold. Require `HEALTH_OK` after all imports and before disrupting
+before apply, allow space for the package changes and leave free space above the monitor
+warning threshold. The v2.2.1 kernel and package update needed about 4 GiB. Require `HEALTH_OK` after all imports and before disrupting
 any node.
 
 If the Ceph monitor and package store share the host root and need more space, use
