@@ -16,8 +16,9 @@ against the module Security Policy before relying on licensed operation.
 Open the target release on the [GitHub releases page](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases).
 Follow the link for your channel. Download `RELEASE.md`, its detached signature
 `RELEASE.md.gpg` from the same directory, and the archive keyring package linked in the
-notice. Obtain the approved signer fingerprint and archive digest through your wolfSSL
-release channel. For licensed v5, use the access instructions supplied with your entitlement.
+notice or on the release page. Obtain the approved signer fingerprint and installer digest
+through your wolfSSL release channel. For licensed v5, use the access instructions supplied
+with your entitlement.
 
 Verify the notice on a system with `dpkg-deb`, `tar` and `gpgv`. Use `<keyring.deb>` for the
 downloaded archive keyring package. Run the commands in the directory containing the downloads.
@@ -31,7 +32,8 @@ gpgv --status-fd 1 --keyring "$PWD/wolfssl-fips-eval-archive-keyring.gpg" \
 ```
 
 Require `gpgv` to succeed and the fingerprint following `VALIDSIG` to match the approved
-signer. Choose the download for the installed channel, storage profile and delivery mode.
+signer. When the notice supplies a keyring package SHA-256, require the downloaded
+`.deb` to match it. Choose the download for the installed channel, storage profile and delivery mode.
 Check the starting states, advisories and UTC expiry in the verified notice. Use the guide
 supplied with the target release.
 
@@ -72,9 +74,7 @@ release ID, expiry and advisory list. Keep the clock set from a trusted time sou
 
 Follow [Prepare Secure Boot](WOLFSSL-PROXMOX-FIPS-OFFLINE.md#prepare-secure-boot) for the
 certificate at `<release-directory>/repo/kernel-signing.der`. If an enrollment is needed,
-confirm it at the console before preflight. On Ceph, evacuate guests from the node and use
-the [Ceph stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#5-maintain-and-restart-the-cluster)
-before any enrollment reboot. Restore full cluster health after each reboot.
+follow that procedure before preflight, including the Ceph preparation before any reboot.
 
 ## Run preflight
 
@@ -95,17 +95,23 @@ Repeat preflight after any package or repository access change.
 ## Apply the release
 
 Stop concurrent package writers and close GUI and terminal package tasks. Wait for current
-APT and dpkg operations to finish. Use the node console for the following step and the first
-reboot. The installer downloads the signed package selection from the release repository and
+APT and dpkg operations to finish. For a rolling update of a qualified Ceph node that keeps
+its OSDs, complete
+[rolling maintenance preparation](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#prepare-a-ceph-node-for-maintenance)
+before running `apply`. For qualified ZFS updates,
+[quiesce locally managed guests](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#quiesce-locally-managed-guests).
+Use the node console for the following step and the first reboot.
+The installer downloads the signed package selection from the release repository and
 activates its preferences for ordinary APT and Proxmox updates.
 
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/repo' \
-    --online --signer '<approved-fingerprint>'
+    --online --signer '<approved-fingerprint>' || exit 1
 apt-get indextargets --format '$(URI)'
 ```
 
-Require the effective index URLs to match the release repository. The Proxmox repository panel
+Continue with the checks and reboot after apply or recovery succeeds. Require the effective
+index URLs to match the release repository. The Proxmox repository panel
 also displays source files from the standard APT directories. Use `apt-get indextargets` to
 check the active view and `apt-cache policy` to check candidates. The release supplies the
 effective package preferences. Earlier sources and pins remain on disk outside the active view.
