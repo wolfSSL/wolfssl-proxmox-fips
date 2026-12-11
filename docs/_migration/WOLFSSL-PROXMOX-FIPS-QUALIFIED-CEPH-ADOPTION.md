@@ -3,11 +3,12 @@
 Use this procedure when the signed release notice lists existing Ceph adoption for your
 starting state. It covers Proxmox VE 9.3.1 amd64 with ext4/LVM host roots and Tentacle
 20.2.5. Use the same Ready or licensed v5 release across the cluster. The starting
-cluster has three IPv4 monitor and OSD hosts with synchronized clocks, replicated RBD guest
-storage, and one dedicated whole-device OSD on each host. This procedure covers RBD
-guests outside HA, with BlueStore data and metadata on each OSD device. Stock
-unencrypted and stock LUKS-encrypted OSDs are replaced one host at
-a time. The cluster retains its identity, guest storage and guest configuration.
+cluster has three IPv4 monitor and OSD hosts with synchronized clocks and replicated RBD
+guest storage. This guide covers one dedicated whole-device OSD on each host, and two per host when
+the notice includes that layout. Each device holds its own BlueStore data and metadata.
+Start with stock unencrypted OSDs, stock LUKS-encrypted OSDs, or a mixture within the
+qualified two-device layout. Keep guests outside HA during conversion. Replace the OSDs
+on one host at a time and retain the cluster identity, guest storage and guest configuration.
 For a cluster already using ordinary wolfSSL APT packages and wolfSSL-encrypted OSDs,
 follow [Move an existing wolfSSL cluster to managed APT](#move-an-existing-wolfssl-cluster-to-managed-apt).
 
@@ -34,8 +35,24 @@ ceph -s
 ceph fs ls
 ceph osd pool ls detail
 ceph osd crush rule dump
+ceph osd df tree
 pveceph auth status
 ```
+
+For each host, record the OSD IDs and UUIDs, CRUSH device class and backing device serial
+or WWN with its `/dev/disk/by-id/` link. Correlate `ceph osd metadata <osd-id>`,
+`ceph-volume lvm list <osd-id>` and `lsblk` on that host. Check that each OSD uses a
+different whole disk and that no DB or WAL uses another device. Keep the record off-node
+with the FSID and guest and storage configuration. LVM output for encrypted OSDs can contain
+lockbox secrets. Protect it with the other recovery material.
+
+For two OSDs per host, all pools use the same CRUSH root with direct host buckets
+and both devices eligible for placement. Use the standard Proxmox monitor and manager
+names that match their hosts.
+During replacement, each device in turn must hold the host's copy of all pools. Add
+the used space on both OSDs from `ceph osd df tree`. Compare it with the capacity of
+each device, allowing space for writes during conversion, BlueStore overhead and
+backfill below the cluster's near-full threshold. Resolve capacity limits before starting.
 
 Use the signed release's transport instructions to verify and import the package
 selection on every node. Prepare SSH and check the kernel certificate as described in
@@ -53,6 +70,9 @@ python3 '<imported-repo>/tools/offline.py' preflight '<imported-repo>' --signer 
 Add `--online` for the HTTPS installer. Resolve any package, held upgrade or profile
 diagnostic before taking an OSD out. Retain the verified installer for recovery. Let any
 APT or Proxmox repository refresh finish before applying packages on a node.
+For HTTPS delivery, confirm access to the signed package repository. If access is
+interrupted before apply, verify and import the offline bundle for the same channel and
+release and repeat preflight. Resume a pending transaction with its original source.
 
 ## Prepare mixed operation
 
@@ -87,7 +107,8 @@ transport. Confirm that the release remains valid through its expected package o
 and that HTTPS access still works if used. If preflight refuses the plan, keep the OSD
 in service while resolving the error.
 
-Identify the evacuated node's OSD and match it to the recorded backing device.
+Use [Replace two OSDs on the host](#replace-two-osds-on-the-host) if the node has two
+OSDs. For a single OSD, identify it and match it to the recorded backing device.
 Require `ok_to_stop` and zero unsafe PGs before marking the OSD out and stopping it.
 Require the monitor stop check to preserve quorum.
 
@@ -145,6 +166,165 @@ node out of further storage rotation. Use the installer recovery procedure for a
 pending package transaction. Confirm quorum and active PGs before resuming work on
 that node. The old OSD is no longer a rollback source after its device is cleared.
 
+### Replace two OSDs on the host
+
+Copy [the placement checker](scripts/check-ceph-placement.py) from the verified guide
+bundle to each node. Run it from the directory containing the script. Let `<first-osd>`
+and `<second-osd>` be the two original OSD IDs from the off-node record. Use the
+corresponding OSD UUIDs to identify their activation units. Confirm that the host is
+evacuated and repeat package preflight. Verify the data and RBD storage on the guest's
+destination. Require an active manager or standby on a surviving host.
+
+```sh
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --replacement-capacity
+ceph osd ls-tree "$(hostname -s)"
+ceph osd ok-to-stop <first-osd> <second-osd>
+ceph mon ok-to-stop <mon-id>
+```
+
+Remove the first OSD from placement. Wait for its sibling to carry the host's copy and
+for the placement check to succeed. Require `safe-to-destroy` to list the first OSD
+as safe before stopping it. Wait for that OSD to be down and out, then repeat both
+checks and confirm the persistent device immediately before destroying it.
+
+```sh
+safe_to_destroy() {
+  result=$(ceph osd safe-to-destroy "$1" -f json) || return 1
+  printf '%s\n' "$result" | python3 -c \
+    'import json, sys; sys.exit(json.load(sys.stdin)["safe_to_destroy"] != [int(sys.argv[1])])' "$1"
+}
+
+ceph osd out <first-osd>
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage one-target &&
+  safe_to_destroy <first-osd> && systemctl stop ceph-osd@<first-osd>.service
+```
+
+Use `ceph osd tree` to confirm that the first OSD is down and out. Recheck the FSID,
+OSD UUID and device against the off-node record, then run the cleanup.
+
+```sh
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage one-target &&
+  safe_to_destroy <first-osd> && pveceph osd destroy <first-osd> --cleanup 1
+```
+
+Use `lsblk` and `wipefs --no-act` to check that the first device is empty. Disable the first OSD's original
+`ceph-volume@lvm-<first-osd>-<first-osd-uuid>.service` activation unit if it is still
+enabled. The second OSD remains intact through package installation and reboot. Mark it
+out, and mask its service and UUID-specific activation unit to prevent stock OSD
+activation under the wolfSSL packages. Recheck its identity and run the stop checks first.
+
+```sh
+ceph osd ok-to-stop <second-osd>
+ceph mon ok-to-stop <mon-id>
+ceph osd out <second-osd>
+systemctl mask --now ceph-osd@<second-osd>.service \
+  ceph-volume@lvm-<second-osd>-<second-osd-uuid>.service
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage removed
+```
+
+Wait for stable two-host placement. Another OSD or host failure can interrupt RBD
+access during this interval. Verify both masks and retain the original second disk.
+If that OSD is stock LUKS-encrypted, inspect its block LV with `cryptsetup luksDump`
+while the stock packages are still installed. The qualified stock encrypted layout
+uses one Ceph-managed keyslot. Store a LUKS header backup in protected off-node
+storage using `cryptsetup luksHeaderBackup`. If the slot uses Argon2, convert it to
+PBKDF2 before apply so the package guard can preserve access to the keyslot. If the
+header or key differs from the recorded OSD, resolve the discrepancy while the stock
+tools are still available.
+
+Use `<retained-block-lv>` for the retained OSD's LVM block device,
+`<retained-osd-uuid>` for its original UUID and `<slot>` for the existing keyslot
+number. Run as root with shell tracing disabled. Keep the key only in the temporary
+root-only file under `/run`.
+
+```sh
+(
+  set -eu
+  umask 077
+  key=$(mktemp /run/ceph-osd-key.XXXXXXXX)
+  trap 'rm -f -- "$key"' EXIT
+  ceph config-key get dm-crypt/osd/<retained-osd-uuid>/luks -o "$key"
+  test -s "$key"
+  cryptsetup open --test-passphrase --key-slot <slot> --key-file "$key" <retained-block-lv>
+  cryptsetup luksConvertKey --batch-mode --key-slot <slot> --key-file "$key" \
+    --pbkdf pbkdf2 --hash sha256 --pbkdf-force-iterations 1000000 <retained-block-lv>
+  cryptsetup open --test-passphrase --key-slot <slot> --key-file "$key" <retained-block-lv>
+)
+cryptsetup luksDump <retained-block-lv>
+```
+
+Confirm PBKDF2/SHA-256 and the iteration count from `luksDump`. Resolve any other
+visible Argon2 keyslots while stock cryptsetup is still available. Keep the retained OSD
+masked through apply and reboot. Its block cipher remains the stock cipher until the
+device is replaced after the first wolfSSL OSD restores three-host redundancy.
+Apply the signed package selection. Repeat the two-host placement and monitor stop
+checks before reboot. After reboot, verify the expected kernel, FIPS mode, quorum and
+administrative access. Verify that the second OSD remains masked, down and out.
+
+Resolve the first disk's recorded `/dev/disk/by-id/` link to its current block device.
+Confirm it is empty and substitute that current path for `<first-device>`.
+
+```sh
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage removed
+pveceph osd create <first-device> --encrypted 1
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage one-target
+safe_to_destroy <second-osd>
+```
+
+Verify the first replacement's new UUID, backing device, up/in state and LUKS2 header.
+Require clean three-host placement before clearing the second disk. Reconcile the second
+OSD's **original UUID** against its unchanged disk and confirm it is down and out. Destroy
+only that OSD, then remove its original service and activation masks after verifying the
+cleanup. Disable the original activation unit if it is still enabled.
+
+```sh
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2 --stage one-target &&
+  safe_to_destroy <second-osd> && pveceph osd destroy <second-osd> --cleanup 1 &&
+  systemctl unmask ceph-osd@<second-osd>.service \
+    ceph-volume@lvm-<second-osd>-<second-osd-uuid>.service
+```
+
+Confirm the second backing device is empty and resolve its persistent link again.
+Create the second OSD on the resulting `<second-device>` path. Verify both new OSD
+UUIDs, device mappings, CRUSH eligibility, LUKS2 headers and three-host placement.
+[OSD header checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
+
+```sh
+pveceph osd create <second-device> --encrypted 1
+python3 check-ceph-placement.py "$(hostname -s)" --osds-per-host 2
+```
+
+Verify active RBD storage, the original FSID and storage IDs, and guest data before
+advancing to the next host.
+
+#### Resume a host with two OSDs
+
+Keep work on the current host. Check both surviving hosts and reconcile the recorded
+UUIDs and persistent disks with Ceph, LVM signatures and the current systemd units.
+Ceph can reuse a numeric ID for a newly created OSD. Match the UUID and device before
+using an ID in any command. If a cleanup or creation stopped partway and the recorded
+device state is ambiguous, collect its task log and resolve the device state before
+issuing another destructive command. If stock packages are still installed and the
+first disk remains intact, either finish draining it or start that OSD and mark it
+back in. Verify full placement before leaving the host. If first-device cleanup has
+completed and the second OSD is still in, resume at the second OSD's stop checks.
+
+If the package guard refused Argon2 before unpacking, confirm that the installed package
+inventory is unchanged and `dpkg --audit` is empty. Prepare the retained keyslot with
+stock cryptsetup as described above, then resume the pending signed transaction with
+the original bundle and source. Use the [installer recovery procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-OFFLINE.md#recover-a-failed-maintenance-operation)
+for other pending package operations. If keyslot conversion stops or fails verification,
+resolve the header and key using the verified off-node backup while the stock tools
+are still available. If the first disk is clear and its replacement is pending,
+verify the retained disk and its masks,
+then continue at the package or first-device creation step that remains. If the first
+replacement exists, verify its LUKS2 header and UUID and wait for clean placement with
+one active OSD on the target. With the original second OSD still masked, confirm the
+`safe-to-destroy` result and continue at the second-device replacement. If the second
+stock OSD has already been purged, confirm its device is empty and remove the original
+masks before creating the replacement. If both new OSDs exist, check the headers and
+full placement before resuming rotation.
+
 ## Require secure connections and verify guest access
 
 After all nodes complete and all placements are clean, apply the secure-only settings
@@ -178,9 +358,10 @@ active RBD storage. Record `/etc/pve/ceph.conf`, `/etc/pve/corosync.conf`, and
 
 Verify and import the qualified release, prepare SSH and Secure Boot as above, then run
 the signed preflight on every node.
-Move any guests off the node being updated. Check `ceph osd ok-to-stop <osd-id>` and
-`ceph mon ok-to-stop "$(hostname)"`, then follow the selected installer guide to apply
-and reboot that node with its existing OSD in place. Verify the expected kernel,
+Move any guests off the node being updated. Run
+[the full-host stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop),
+then follow the selected installer guide to apply and reboot with the existing OSDs
+in place. Verify the expected kernel,
 Corosync and Ceph quorum, the original FSID and OSD UUIDs, `HEALTH_OK`, and all
 PGs `active+clean` before proceeding to the next node. Check the effective APT source with
 `apt-get indextargets --format '$(URI)'` and repeat the RBD guest data checks. The adopted
