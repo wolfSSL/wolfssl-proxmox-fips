@@ -76,6 +76,37 @@ def test_partial_host_requires_clean_redundancy_on_the_first_replacement(placeme
         check("one", 2, "complete")
 
 
+def test_drained_osd_cannot_remain_in_the_acting_set(placement):
+    check, responses = placement
+    responses["osd", "dump"]["osds"][1]["in"] = 0
+    responses["pg", "dump", "pgs"]["pg_stats"][0]["acting"] = [1, 2, 4]
+    with pytest.raises(ValueError, match="acting OSD is unavailable"):
+        check("one", 2, "one-target")
+
+
+def test_refuses_incomplete_pg_inventory(placement):
+    check, responses = placement
+    responses["osd", "dump"]["pools"][0]["pg_num"] += 1
+    with pytest.raises(ValueError, match="incomplete PG inventory"):
+        check("one", 2, "complete")
+
+
+def test_refuses_concurrent_osd_epoch_change(placement):
+    check, _ = placement
+    read = check.__globals__["ceph"]
+    epochs = iter((99, 100))
+
+    def changing_map(*args):
+        response = read(*args)
+        if args == ("osd", "dump"):
+            response["epoch"] = next(epochs)
+        return response
+
+    check.__globals__["ceph"] = changing_map
+    with pytest.raises(ValueError, match="OSD map changed"):
+        check("one", 2, "complete")
+
+
 def test_refuses_unrelated_health_errors_during_recovery(placement):
     check, responses = placement
     for osd in responses["osd", "dump"]["osds"][:2]:

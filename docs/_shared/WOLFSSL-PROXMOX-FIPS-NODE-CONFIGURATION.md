@@ -99,15 +99,11 @@ never been active and no planned operation uses it. Wait until package writers h
 finished. If a pending transaction exists, leave all staged directories in place and
 recover the transaction first.
 
-| Installed release | Update to v2.2.1 |
-| --- | --- |
-| v2.2.0 | Apply v2.2.1 directly, including when v2.2.0's active metadata has expired. |
-| v2.1.0, v2.1.1 or v2.1.2 | Apply [v2.2.0](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases/tag/v2.2.0) while its signed metadata is valid. Boot and verify v2.2.0 before applying v2.2.1. |
-| Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
-
-Keep the channel and storage profile. If the active release has expired and no transaction
-is pending, update to a current release that accepts the installed predecessor. Keep
-signature and date checks enabled.
+Follow the target release's signed notice for accepted predecessors and any
+required intermediate releases. Boot and verify each intermediate release before
+applying its successor. Contact wolfSSL if the notice provides no path from your
+installed release or a required intermediate release has expired. Keep the channel,
+storage profile, signature checks and date checks.
 
 ### Install the successor
 
