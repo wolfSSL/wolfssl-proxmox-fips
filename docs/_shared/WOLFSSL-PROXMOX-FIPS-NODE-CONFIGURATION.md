@@ -72,8 +72,8 @@ Check available space with `df -h /var/tmp /var/lib /boot`. Allow for the downlo
 its extraction, the imported release, package downloads and the new kernel and initramfs.
 On each Ceph monitor, check `df -h /var/lib/ceph` and
 `ceph config get mon mon_data_avail_warn`. After removing the installer extraction and
-before apply, allow about 4 GiB for the v2.2.1 package changes and leave free space above the
-monitor warning threshold. Require `HEALTH_OK` after all imports and before disrupting
+before apply, allow space for the package changes and leave free space above the monitor
+warning threshold. The v2.2.1 kernel and package update needed about 4 GiB. Require `HEALTH_OK` after all imports and before disrupting
 any node.
 
 If the Ceph monitor and package store share the host root and need more space, use
@@ -99,15 +99,11 @@ never been active and no planned operation uses it. Wait until package writers h
 finished. If a pending transaction exists, leave all staged directories in place and
 recover the transaction first.
 
-| Installed release | Update to v2.2.1 |
-| --- | --- |
-| v2.2.0 | Apply v2.2.1 directly, including when v2.2.0's active metadata has expired. |
-| v2.1.0, v2.1.1 or v2.1.2 | Apply [v2.2.0](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases/tag/v2.2.0) while its signed metadata is valid. Boot and verify v2.2.0 before applying v2.2.1. |
-| Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
-
-Keep the channel and storage profile. If the active release has expired and no transaction
-is pending, update to a current release that accepts the installed predecessor. Keep
-signature and date checks enabled.
+Follow the target release's signed notice for accepted predecessors and any
+required intermediate releases. Boot and verify each intermediate release before
+applying its successor. Contact wolfSSL if the notice provides no path from your
+installed release or a required intermediate release has expired. Keep the channel,
+storage profile, signature checks and date checks.
 
 ### Install the successor
 
