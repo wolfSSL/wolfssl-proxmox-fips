@@ -261,11 +261,9 @@ Install the metapackage matching the storage selected for this node. Each storag
 metapackage brings in the shared kernel, provider, service configuration and wrappers.
 
 Review each transaction before accepting it. `DOWNGRADING:` messages are expected for
-compatible rebuilds selected by the preferences. Licensed v5 removes no package; FIPS Ready
-lists `libgcrypt20` under `REMOVING:`, replacing it with `libgcrypt20-1.11.0-wolfssl`, which
-provides the same package dependency. During that replacement, dpkg reports dependency
-problems for `libgcrypt20`'s dependents. Accept no other removal. Keep the local `sshd_config`
-if prompted.
+compatible rebuilds selected by the preferences. On a stock node both channels keep Debian
+OpenSSL, NSS and libgcrypt. Stop if the transaction proposes removing packages. Keep the local
+`sshd_config` if prompted.
 
 | Storage profile | Install command |
 | --- | --- |

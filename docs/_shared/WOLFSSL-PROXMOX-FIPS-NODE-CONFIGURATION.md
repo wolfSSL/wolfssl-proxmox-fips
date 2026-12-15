@@ -489,10 +489,9 @@ apt-cache policy wolfssl-fips-pve-libs
 
 If the ZFS profile was installed, include `wolfssl-fips-pve-apt-zfs` in the preference-package
 install command, as in section 1. Require the library-metapackage candidate to come from the
-licensed v5 source at version `1.0.3-1+fipsv5.1` or later. Stop if that candidate is unavailable.
-The fixed metapackage selects native Debian libgcrypt and NSS, replacing Ready's library
-substitutes without pinning the native libraries to an exact security-update version. Native
-libgcrypt and NSS are outside wolfCrypt's validated boundary.
+licensed v5 source at version `1.0.5-1+fipsv5.2` or later. Stop if that candidate is unavailable.
+Both channels select Debian OpenSSL, NSS and libgcrypt. The upgrade replaces the library
+substitutes installed by earlier Ready versions.
 
 Keep the integration and selected storage metapackages installed. Reinstalling an unchanged
 storage metapackage does not upgrade its already-satisfied dependencies. Review and apply a
@@ -502,7 +501,7 @@ full upgrade instead:
 apt full-upgrade --allow-downgrades
 ```
 
-For the standard Foundation installation, removal of the two Ready-only packages
+For a Foundation installation with the older Ready libraries, removal of the two Ready-only packages
 `libgcrypt20-1.11.0-wolfssl` and `libwolfpkcs11` is expected. Proxmox, QEMU, corosync and the
 selected storage metapackage must remain installed. Stop if APT proposes removing them or
 the wolfSSL integration. Do not bypass a package-removal guard. The Debian, Proxmox and

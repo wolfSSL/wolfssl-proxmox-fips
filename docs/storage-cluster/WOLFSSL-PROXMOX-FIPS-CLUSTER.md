@@ -7,10 +7,8 @@ replace angle-bracket placeholders with site-specific values.
 ## 1. Plan the cluster
 
 Use the [Proxmox Cluster Manager](https://pve.proxmox.com/pve-docs/chapter-pvecm.html) for network,
-quorum and membership planning. Keep the normal UDP corosync transport. The wolfSSL integration
-blocks SCTP module loading; do not configure `knet_transport: sctp`. A QDevice uses NSS rather
-than this corosync OpenSSL path; use a third Proxmox node when a tie-breaking vote is required
-within this deployment model.
+quorum and membership planning. Use UDP for corosync links. This profile uses the corosync
+OpenSSL backend. Use a third Proxmox node when a tie-breaking vote is required.
 
 For an existing stock cluster, follow [In-place conversion](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md)
 within its preconditions. Mixed stock/wolfSSL membership is a transitional state during that
