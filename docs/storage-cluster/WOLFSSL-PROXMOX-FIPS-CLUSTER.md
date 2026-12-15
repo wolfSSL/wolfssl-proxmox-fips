@@ -91,8 +91,7 @@ cmp /etc/corosync/corosync.conf /etc/pve/corosync.conf
 
 Require `cmp` to report no differences and exit zero. Foundation supplies the node-local
 service configuration; joining nodes receive the shared corosync configuration.
-The OpenSSL model is required even on FIPS Ready nodes that have wolfSSL-backed NSS packages.
-Do not select the NSS model.
+Use the OpenSSL crypto model in both channels.
 
 On each joining node, run:
 
