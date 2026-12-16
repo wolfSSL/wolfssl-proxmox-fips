@@ -74,11 +74,13 @@ If Foundation was completed with Ready but licensed v5 is required, follow
 before continuing to storage or cluster configuration. This is a repository replacement and
 full upgrade; uninstalling Ready first is unnecessary.
 
-The integration configures web and API TLS, SSH, corosync, the Ceph daemons, QEMU, the Proxmox
-Backup Server clients, the kernel random-number path and the selected storage to use wolfCrypt.
-Other OpenSSL programs use OpenSSL's default provider, outside wolfCrypt, without error.
-These include `pvedaemon` (login tickets), the SSH client used by migration and replication,
-APT and administrator shells; `wolfssl-fips-pve-verify` lists those running. Guest operating
+The integration routes web and API TLS, managed SSH, corosync, the Ceph daemons, QEMU,
+the Proxmox Backup Server clients, the kernel random-number path and the selected storage
+through wolfCrypt. When the qualified release notice includes managed OpenSSH, both the
+client used for secure migration and replication and the receiving server use the managed
+policy. On the earlier APT package set, the provider applies to the receiving server. An
+administrator's workstation supplies its own SSH implementation. Debian's default OpenSSL provider remains active for programs such as
+`pvedaemon` (login tickets), APT and administrator shells. Guest operating
 systems are unchanged. Virtual TPM cryptography remains outside the wolfCrypt validated
 boundary.
 Repository signature verification also has exceptions: licensed APT and `pveam` on both
@@ -123,7 +125,7 @@ ESPs; return a configured node to stock by reinstallation.
 
 ## 2. Prepare SSH access
 
-The packaged SSH configuration accepts ECDSA and RSA keys rather than Ed25519. Installing
+Managed SSH accepts ECDSA and RSA keys for public-key authentication. Installing
 OpenSSH restarts the service immediately, before the node reboot. Authorize a suitable key
 for every administrative account and test it in a new connection first.
 
@@ -136,6 +138,28 @@ ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -i ~/.ssh/id_pve
 ```
 
 Keep the console available until this login succeeds again after installation and reboot.
+
+Before installing a qualified managed OpenSSH build, check any local
+`sshd_config`, included files and applicable `Match` blocks. Keep an RSA or ECDSA host key
+and a shared classical algorithm in each custom override. Remove custom `HostKeyAgent`,
+`SshdSessionPath`, `SshdAuthPath` and `GSSAPIKeyExchange` settings. Remove
+`gssapi-with-mic` from any required `AuthenticationMethods` list, including under
+`Match`, and verify a usable public-key login for each administrator. If the
+package reports an incompatible configuration, correct it at the console
+before retrying.
+
+On a qualified node with managed OpenSSH, generate administrative keys with an explicit type, such as
+`ssh-keygen -t ecdsa -b 384` or `ssh-keygen -t rsa -b 3072`. `ssh-keygen -A` creates missing
+RSA and ECDSA host keys. An update keeps existing keys. For a deliberate host or cluster
+key replacement, use [the rotation procedure](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#9-replace-ssh-host-keys-and-roots-key).
+
+Use a fresh connection when checking managed SSH. The packaged client does not reuse control
+sockets. If you use an SSH agent, use a freshly started packaged agent for signatures from
+local keys. A forwarded or third-party agent signs wherever that agent runs.
+Managed SSH uses the RSA and ECDSA paths for key authentication. SSH GSSAPI and direct
+PKCS#11 selection are unavailable in the managed client. Kerberos settings for
+other Proxmox services are configured separately. If either managed
+endpoint reports a provider error, use the console and follow [provider recovery](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#42-provider-cannot-load).
 
 ## 3. Add the repository and preferences
 

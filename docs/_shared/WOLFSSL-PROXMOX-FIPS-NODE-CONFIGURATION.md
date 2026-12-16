@@ -345,9 +345,10 @@ sshd -t && systemctl restart ssh
 ### 4.2 Provider cannot load
 
 A missing or damaged provider module can disable SSH, management login, corosync and storage
-access. If `/etc/wolfprovider/openssl.cnf` is missing or empty, these services start on
-OpenSSL's default provider, outside wolfCrypt and without error; `wolfssl-fips-pve-verify`
-fails. Diagnose at the console before restarting services:
+access. Managed SSH refuses new connections when `/etc/wolfprovider/openssl.cnf` is
+missing, empty or cannot load wolfProvider. The services that use environment drop-ins
+can start on OpenSSL's default provider when the configuration is absent.
+Diagnose at the console before restarting services.
 
 ```sh
 OPENSSL_CONF=/etc/wolfprovider/openssl.cnf openssl list -providers
@@ -382,24 +383,24 @@ test -s /etc/wolfprovider/openssl.cnf
 ```
 
 If the configuration check fails, or the provider still fails to load, stop and obtain
-wolfSSL support for package recovery. To regain access meanwhile, mask the SSH, management
-interface and corosync drop-ins. These services then use OpenSSL's default provider,
-outside wolfCrypt and without error:
+wolfSSL support for package recovery. To regain management access meanwhile, mask the management
+interface and corosync drop-ins. Those services then use OpenSSL’s default provider.
+Managed SSH requires provider recovery before it can serve new connections.
 
 ```sh
-for u in ssh pveproxy corosync; do
+for u in pveproxy corosync; do
   mkdir -p /etc/systemd/system/$u.service.d
   ln -sf /dev/null /etc/systemd/system/$u.service.d/50-wolfssl-fips.conf
 done
 systemctl daemon-reload
-systemctl restart ssh pveproxy
+systemctl restart pveproxy
 ```
 
 Leave corosync running; if it failed to start, `systemctl restart corosync` starts it on the
-default provider. Once the provider loads again, remove the three masks before the reboot below:
+default provider. Once the provider loads again, remove both masks before the reboot below.
 
 ```sh
-rm /etc/systemd/system/{ssh,pveproxy,corosync}.service.d/50-wolfssl-fips.conf
+rm /etc/systemd/system/{pveproxy,corosync}.service.d/50-wolfssl-fips.conf
 systemctl daemon-reload
 ```
 
@@ -698,6 +699,7 @@ fi
 cat /proc/cmdline
 dpkg-query -W proxmox-ve proxmox-default-kernel pve-manager qemu-server
 dpkg-query -W apt openssl libssl3t64 libgcrypt20 libnss3
+dpkg-query -W openssh-client openssh-server openssh-sftp-server
 dpkg --audit
 openssl list -providers
 systemctl is-active ssh pveproxy pvedaemon pve-cluster pve-guests
@@ -710,7 +712,7 @@ Require the same stock kernel validated before apply, without `+wolfcrng`. Where
 configuration. The last `fips=` argument on the kernel command line must be `0`, or no such
 argument may be present. Require installed Proxmox metapackages and management components, no
 audit findings, the active OpenSSL default provider, and active services. The listed APT and
-cryptographic-library versions must contain no `wolf` build suffix. The stock update plan
+cryptographic-library versions and OpenSSH packages must have their native version strings. The stock update plan
 must not remove Proxmox packages or reintroduce wolfSSL packages. Test a fresh SSH connection
 and a new Proxmox web-management login. Keep the disabled source and transaction record
 until these checks pass.

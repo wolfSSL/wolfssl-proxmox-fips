@@ -148,9 +148,11 @@ migration: secure
 ```
 
 Secure migration transports memory and local disks over SSH. Foundation provides the compatible
-SSH implementation and keys. The receiving node's SSH server uses wolfCrypt; the sending
-node's `ssh` client uses OpenSSL's default provider, outside wolfCrypt. Do not select `insecure`,
-which can send guest memory unencrypted.
+SSH implementation and keys. Both endpoints apply the managed policy when both nodes
+have the qualified managed OpenSSH package. The earlier APT package set routes the
+receiving server. Check SSH access in both directions after joining, updating or rotating
+keys. A stock endpoint uses its own SSH implementation during a rolling conversion.
+Keep `secure` selected to encrypt guest memory over the migration connection.
 Use Proxmox's [migration procedure](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_guest_migration)
 for the workload, including `--with-local-disks` when live-migrating a VM with local disks.
 Containers use restart migration. Check every guest volume, including EFI and TPM-state storage,
@@ -179,9 +181,8 @@ guest's data. Encryption of the source does not ensure encryption at the destina
 
 Use [Proxmox storage replication](https://pve.proxmox.com/pve-docs/chapter-pvesr.html) for local
 ZFS storage. LUKS directories do not support `pvesr`; shared NFS does not use it.
-Replication uses SSH with the same
-server and client providers as migration; the receiving ZFS dataset encrypts the data under
-its own encryption root. Apply section 3's
+Replication uses the same managed SSH transport as secure migration. The receiving ZFS
+dataset encrypts the data under its own encryption root. Apply section 3's
 unlock check before replication and check the received volume:
 
 ```sh
