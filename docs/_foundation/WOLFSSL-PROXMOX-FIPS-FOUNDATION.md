@@ -125,7 +125,8 @@ ESPs; return a configured node to stock by reinstallation.
 
 ## 2. Prepare SSH access
 
-Managed SSH accepts ECDSA and RSA keys for public-key authentication. Installing
+Managed SSH accepts ECDSA and RSA public keys. SSH certificate authentication
+requires a separate supported access path. Installing
 OpenSSH restarts the service immediately, before the node reboot. Authorize a suitable key
 for every administrative account and test it in a new connection first.
 
@@ -145,11 +146,12 @@ override. Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 `GSSAPIKeyExchange` settings.
 
 For each administrative account affected by a `Match` rule, inspect the
-effective configuration from the node console. Use the administrator's
-login name, client hostname and client IP address for the three placeholders.
+effective configuration from the node console. Supply the administrator's
+login name, client hostname and client IP address, and the node's listener
+address and port for that connection.
 
 ```sh
-/usr/sbin/sshd -T -C 'user=<admin>,host=<client-hostname>,addr=<client-ip>' \
+/usr/sbin/sshd -T -C 'user=<admin>,host=<client-hostname>,addr=<client-ip>,laddr=<node-ip>,lport=<port>' \
   | grep -E '^(authenticationmethods|pubkeyauthentication|pubkeyacceptedalgorithms) '
 ```
 
