@@ -41,7 +41,7 @@ For separate local LUKS volumes, follow the
 [LUKS deployment guide](../storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md)
 with its ext4/LVM boot layout.
 
-For the separate [experimental encrypted host-root path](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md),
+For the separate [experimental encrypted host-root path](https://github.com/wolfSSL/wolfssl-proxmox-fips/blob/v2.2.1/docs/_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md),
 complete this section's stock Ceph preparation first, then follow that guide's
 shared Foundation preparation and experimental package selection. Finish its
 actual root-boot checks before returning here for cluster/Ceph initialization.
@@ -133,7 +133,7 @@ cryptsetup luksDump <osd-luks-device>
 ```
 
 Require `aes-cbc-essiv:sha256`, a 256-bit key and PBKDF2 with SHA-256 for the applicable data
-and keyslot metadata. No slot may use Argon2 or exceed the licensed module's 10,000,000-iteration
+and keyslot metadata. No slot may use Argon2 or exceed the 10,000,000-iteration Ready 5.9.4 and licensed
 ceiling. Section 5's verifier checks these storage properties as well.
 
 OSD unlock keys are held in the Ceph monitor store and made available during OSD activation;

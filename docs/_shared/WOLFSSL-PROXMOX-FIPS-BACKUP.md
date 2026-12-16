@@ -128,8 +128,10 @@ proxmox-backup-client key create <protected-key-file> --kdf pbkdf2
 
 The default scrypt KDF is unsupported by wolfProvider. Existing scrypt keys must be
 re-protected with PBKDF2 using a stock client on a separate system before use on these nodes;
-retain the same encryption key so existing backups remain recoverable. The licensed library
-also limits PBKDF2 to 10,000,000 iterations.
+retain the same encryption key so existing backups remain recoverable. Ready 5.9.4 and the licensed library limit PBKDF2 to 10,000,000 iterations.
+Before upgrading, confirm that each passphrase-protected key can restore an existing
+backup. If a key exceeds the limit, re-protect it using a stock client with PBKDF2 and
+verify a restore with the re-protected key. Preserve the original encryption key.
 
 PBS master-key recovery uses RSA operations outside the wolfCrypt validated boundary.
 If used under your recovery policy, specify `--kdf pbkdf2` when importing the recovered key,

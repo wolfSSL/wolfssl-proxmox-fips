@@ -16,7 +16,7 @@ Use these settings for new volumes and keyslots:
 | --- | --- |
 | Data and keyslot cipher | `aes-cbc-essiv:sha256`, 256-bit key. The stock AES-XTS default is outside the licensed kernel module's supported AES modes. |
 | Key derivation | `pbkdf2` with SHA-256. Argon2 is unavailable in the wolfSSL build. |
-| PBKDF2 iterations | `1000000` explicitly. Automatic calibration can exceed the licensed module's 10,000,000-iteration ceiling. |
+| PBKDF2 iterations | `1000000` explicitly. Automatic calibration can exceed the 10,000,000-iteration Ready 5.9.4 and licensed ceiling. |
 | Recovery passphrase | At least **14 bytes**; use at least 14 ASCII characters to avoid character/byte ambiguity. |
 
 These parameters select the package-supported storage path; they do not establish certification

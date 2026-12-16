@@ -7,10 +7,8 @@ replace angle-bracket placeholders with site-specific values.
 ## 1. Plan the cluster
 
 Use the [Proxmox Cluster Manager](https://pve.proxmox.com/pve-docs/chapter-pvecm.html) for network,
-quorum and membership planning. Keep the normal UDP corosync transport. The wolfSSL integration
-blocks SCTP module loading; do not configure `knet_transport: sctp`. A QDevice uses NSS rather
-than this corosync OpenSSL path; use a third Proxmox node when a tie-breaking vote is required
-within this deployment model.
+quorum and membership planning. Use UDP for corosync links. This profile uses the corosync
+OpenSSL backend. Use a third Proxmox node when a tie-breaking vote is required.
 
 For an existing stock cluster, follow [In-place conversion](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md)
 within its preconditions. Mixed stock/wolfSSL membership is a transitional state during that
@@ -93,8 +91,7 @@ cmp /etc/corosync/corosync.conf /etc/pve/corosync.conf
 
 Require `cmp` to report no differences and exit zero. Foundation supplies the node-local
 service configuration; joining nodes receive the shared corosync configuration.
-The OpenSSL model is required even on FIPS Ready nodes that have wolfSSL-backed NSS packages.
-Do not select the NSS model.
+Use the OpenSSL crypto model in both channels.
 
 On each joining node, run:
 
@@ -209,12 +206,15 @@ libraries; installed package versions alone do not establish activation.
 ### Prepare a Ceph node for maintenance
 
 Rolling package and kernel updates support Proxmox HA for VMs and containers on qualified
-three-node IPv4 Ceph RBD clusters with one OSD per host, running PVE 9.3.1 amd64 with
-ext4/LVM host roots.
+three-node IPv4 Ceph RBD clusters running PVE 9.3.1 amd64 with ext4/LVM host roots.
+This covers one OSD per host, and two per host when the signed release notice includes
+that layout.
 
 Service one node at a time. Start with all nodes online and full Corosync and Ceph quorum.
 Finish active backup and replication jobs and pause scheduled jobs. Record the FSID,
-OSD IDs and UUIDs, and storage configuration.
+OSD IDs and UUIDs, and storage configuration. On a two-OSD host, confirm available
+capacity in case one OSD remains offline and Ceph starts backfilling its data onto the
+other device.
 
 ```sh
 pvecm status
@@ -260,14 +260,15 @@ Check with `qm list` and `pct list` that the target has no running guests.
 #### Check that the node can stop
 
 Require Corosync quorum, `HEALTH_OK`, `active+clean` PGs and a Ceph manager available on a
-surviving node. Use `ceph osd tree` and `ceph mon dump` to identify the target's
-`<osd-id>` and `<mon-id>`. Require the applicable checks to pass before apply and
+surviving node. Use `ceph osd tree` and `ceph mon dump` to identify the target's full OSD
+set and `<mon-id>`. Substitute every local OSD ID, separated by spaces, for `<osd-ids>`.
+Check them together. Require the applicable checks to pass before apply and
 immediately before reboot, including an enrollment or recovery reboot.
 
 ```sh
 pvecm status
 ceph -s
-ceph osd ok-to-stop <osd-id>
+ceph osd ok-to-stop <osd-ids>
 ceph mon ok-to-stop <mon-id>
 ```
 

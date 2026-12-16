@@ -186,7 +186,10 @@ For a backup intended for boot-disk recovery, record each local guest's **Start 
 setting and capture the boot disk with those settings disabled.
 
 If apply stopped before `/var/lib/wolfssl/offline/pending.json` was created, resolve the
-reported error and repeat preflight before retrying apply. If that file exists, stop package writers.
+reported error and repeat preflight before retrying apply. If that file exists, stop package writers. Use a local or out-of-band console for
+Ready 5.9.4 recovery. If an interruption leaves the runtime and provider at different
+versions, new SSH and Proxmox HTTPS processes can fail until resume installs the exact
+pair. Keep the authenticated installer and its staged repository accessible.
 Keep the original staged release and journal. Use `<release-directory>` for the directory
 printed when you imported the release whose apply was interrupted. On a bootable node,
 resume from that staged release. For HTTPS, maintain access to its original repository and

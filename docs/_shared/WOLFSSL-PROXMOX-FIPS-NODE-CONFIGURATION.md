@@ -7,7 +7,7 @@ Commands run as root on the Proxmox node unless labeled otherwise. Keep console 
 available during updates and recovery.
 
 An active experimental encrypted-ZFS-root node uses the separate
-[root maintenance and recovery procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#11-maintain-an-accepted-encrypted-root-node).
+[root maintenance and recovery procedure](https://github.com/wolfSSL/wolfssl-proxmox-fips/blob/v2.2.1/docs/_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#11-maintain-an-accepted-encrypted-root-node).
 Require a healthy mirror and both ESPs, and explicitly update its root cohort
 after APT, including common-config-only upgrades. The manual kernel-pin and
 unused-Foundation stock-return procedures below do not apply to active encrypted
@@ -70,10 +70,12 @@ to storage keys, and keep the previous trusted kernel and matching modules.
 
 Check available space with `df -h /var/tmp /var/lib /boot`. Allow for the downloaded archive,
 its extraction, the imported release, package downloads and the new kernel and initramfs.
+Ready 5.9.4 installs two kernel and module sets. Leave room for both sets and the existing
+boot files in `/boot` and on each EFI System Partition managed by `proxmox-boot-tool`.
 On each Ceph monitor, check `df -h /var/lib/ceph` and
 `ceph config get mon mon_data_avail_warn`. After removing the installer extraction and
-before apply, allow about 4 GiB for the v2.2.1 package changes and leave free space above the
-monitor warning threshold. Require `HEALTH_OK` after all imports and before disrupting
+before apply, allow space for the package changes and leave free space above the monitor
+warning threshold. The v2.2.1 kernel and package update needed about 4 GiB. Require `HEALTH_OK` after all imports and before disrupting
 any node.
 
 If the Ceph monitor and package store share the host root and need more space, use
@@ -99,15 +101,11 @@ never been active and no planned operation uses it. Wait until package writers h
 finished. If a pending transaction exists, leave all staged directories in place and
 recover the transaction first.
 
-| Installed release | Update to v2.2.1 |
-| --- | --- |
-| v2.2.0 | Apply v2.2.1 directly, including when v2.2.0's active metadata has expired. |
-| v2.1.0, v2.1.1 or v2.1.2 | Apply [v2.2.0](https://github.com/wolfSSL/wolfssl-proxmox-fips/releases/tag/v2.2.0) while its signed metadata is valid. Boot and verify v2.2.0 before applying v2.2.1. |
-| Another release, or a required intermediate release has expired | Contact wolfSSL for a supported transition. |
-
-Keep the channel and storage profile. If the active release has expired and no transaction
-is pending, update to a current release that accepts the installed predecessor. Keep
-signature and date checks enabled.
+Follow the target release's signed notice for accepted predecessors and any
+required intermediate releases. Boot and verify each intermediate release before
+applying its successor. Contact wolfSSL if the notice provides no path from your
+installed release or a required intermediate release has expired. Keep the channel,
+storage profile, signature checks and date checks.
 
 ### Install the successor
 
@@ -119,6 +117,20 @@ and post-reboot verification. Use the directory printed by the successor import 
 preflight and apply.
 
 ### Prepare the node for apply
+
+For Ready 5.9.4, inspect each attached LUKS device with `cryptsetup luksDump`.
+Each PBKDF2 keyslot and volume-key digest must use at most 10,000,000 iterations.
+For a keyslot above that limit, confirm access with a second keyslot and convert the
+affected slot while the current release can still unlock it. Test the converted slot.
+If a volume-key digest exceeds the limit, keep the current working release while you
+arrange a supported migration of that volume. Verify recovery
+with any [passphrase-protected backup keys](WOLFSSL-PROXMOX-FIPS-BACKUP.md#32-standalone-backup-client-keys)
+used on the node.
+
+If the node uses a custom HTTPS certificate with an RSA-PSS signature in its chain, check
+the chain under the target Ready provider before updating. Ready 5.9.4 refuses RSA-PSS
+signatures whose salt exceeds the signature digest length. Use a certificate and chain
+that satisfy that limit and test the HTTPS login from an administrative client.
 
 Require successful preflight. On Ceph, preflight every node before applying the successor
 to the first node. Keep the OSDs, pool and storage configuration in place and
@@ -247,6 +259,46 @@ holds. If a VM was started while wrappers were disabled during recovery, shut it
 and start it again. A reboot inside the guest does not replace its QEMU process.
 
 ## 3. Retain a working kernel
+
+### Ready 5.9.4 recovery
+
+The managed Ready release keeps ABI-15 as the persistent boot selection and installs
+`7.0.14-33+wolfcrng14r20261215-pve` as a second signed boot option. Keep both kernels
+and their matching modules installed. On an existing Ready node, also keep the previous
+working entry through the first ABI-15 boot, an ABI-14 test, and a return to ABI-15.
+
+Use the console to choose the normal ABI-14 entry if the primary stops booting.
+For a planned recovery check, select ABI-14 for one boot:
+
+```sh
+proxmox-boot-tool kernel pin 7.0.14-33+wolfcrng14r20261215-pve --next-boot
+reboot
+```
+
+Check the running kernel with `uname -r` and confirm that
+`cat /proc/sys/crypto/fips_enabled` reports `1`. Verify Secure Boot with `mokutil --sb-state`
+and repeat the [storage and data checks](#verify-storage-after-a-qualified-update).
+The verifier can report the intentional difference from the persistent kernel pin.
+Reboot to the ABI-15 primary and repeat the kernel and data checks before maintenance.
+Keep the authorized fallback in the boot menu and check that `apt-get -s autoremove`
+proposes no removals from either 5.9.4 cohort.
+
+To retire the predecessor from an existing Ready node, run the following after confirming
+storage unlock and reading the same known data on each boot. Record ABI-15, then ABI-14,
+then ABI-15 again. Use the active staged release directory reported by import.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' record-ready-boot --data-verified
+```
+
+While still on the final ABI-15 boot, retire the obsolete packages named in the signed
+release. The installer checks the recorded boots, installed versions and removal plan.
+
+```sh
+python3 '<release-directory>/repo/tools/offline.py' retire-ready
+```
+
+### Earlier Ready and licensed releases
 
 Keep the previous wolfSSL kernel as a boot fallback. The preference package retains its
 matching wolfCrypt module and, on encrypted ZFS nodes, its wolfZFS modules for as long as
@@ -493,10 +545,9 @@ apt-cache policy wolfssl-fips-pve-libs
 
 If the ZFS profile was installed, include `wolfssl-fips-pve-apt-zfs` in the preference-package
 install command, as in section 1. Require the library-metapackage candidate to come from the
-licensed v5 source at version `1.0.3-1+fipsv5.1` or later. Stop if that candidate is unavailable.
-The fixed metapackage selects native Debian libgcrypt and NSS, replacing Ready's library
-substitutes without pinning the native libraries to an exact security-update version. Native
-libgcrypt and NSS are outside wolfCrypt's validated boundary.
+licensed v5 source at version `1.0.5-1+fipsv5.2` or later. Stop if that candidate is unavailable.
+Both channels select Debian OpenSSL, NSS and libgcrypt. The upgrade replaces the library
+substitutes installed by earlier Ready versions.
 
 Keep the integration and selected storage metapackages installed. Reinstalling an unchanged
 storage metapackage does not upgrade its already-satisfied dependencies. Review and apply a
@@ -506,7 +557,7 @@ full upgrade instead:
 apt full-upgrade --allow-downgrades
 ```
 
-For the standard Foundation installation, removal of the two Ready-only packages
+For a Foundation installation with the older Ready libraries, removal of the two Ready-only packages
 `libgcrypt20-1.11.0-wolfssl` and `libwolfpkcs11` is expected. Proxmox, QEMU, corosync and the
 selected storage metapackage must remain installed. Stop if APT proposes removing them or
 the wolfSSL integration. Do not bypass a package-removal guard. The Debian, Proxmox and

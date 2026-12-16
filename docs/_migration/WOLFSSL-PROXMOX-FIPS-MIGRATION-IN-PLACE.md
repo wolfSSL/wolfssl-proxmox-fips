@@ -4,7 +4,7 @@ Use this guide to convert existing Proxmox VE 9.2 nodes. Install the wolfSSL pac
 then replace the existing storage encryption and keys.
 
 For an existing Ceph cluster with an installer ZFS boot mirror, start with
-[Experimental migration to encrypted ZFS root](WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
+[Experimental migration to encrypted ZFS root](https://github.com/wolfSSL/wolfssl-proxmox-fips/blob/v2.2.1/docs/_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
 
 Run as root unless directed otherwise. Substitute site values for placeholders. Stop at failed
 commands or checks except for the expected refusals identified below.
@@ -428,10 +428,9 @@ Review the actual transaction against section 1's simulation and security-fix ch
 and authentication rebuilds can appear under `Upgrading:`. Other rebuilds can appear under
 `Downgrading:`.
 
-The Ready transaction can replace `libgcrypt20` with `libgcrypt20-1.11.0-wolfssl` and select the
-wolfSSL NSS rebuild. Licensed v5 keeps Debian NSS. Stop on any package removal other than the
-Ready `libgcrypt20` replacement. On Ceph, installation restarts the manager and may trigger
-failover. Monitors and MDS switch at reboot.
+Both channels keep Debian OpenSSL, NSS and libgcrypt. Stop if APT proposes removing packages
+from the stock node. On Ceph, installation restarts the manager and may trigger failover.
+Monitors and MDS switch at reboot.
 
 [Test admin SSH access](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access)
 and keep section 1's channel, components and preferences. Follow Foundation's
