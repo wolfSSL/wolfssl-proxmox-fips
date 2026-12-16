@@ -4,7 +4,7 @@ Use this guide to convert existing Proxmox VE 9.2 nodes. Install the wolfSSL pac
 then replace the existing storage encryption and keys.
 
 For an existing Ceph cluster with an installer ZFS boot mirror, start with
-[Experimental migration to encrypted ZFS root](WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
+[Experimental migration to encrypted ZFS root](https://github.com/wolfSSL/wolfssl-proxmox-fips/blob/v2.2.1/docs/_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-ENCRYPTED-ZFS-ROOT.md).
 
 Run as root unless directed otherwise. Substitute site values for placeholders. Stop at failed
 commands or checks except for the expected refusals identified below.

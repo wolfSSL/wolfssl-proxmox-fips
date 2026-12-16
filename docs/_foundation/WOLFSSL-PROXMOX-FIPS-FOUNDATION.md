@@ -38,7 +38,7 @@ booting the host. Public FIPS Ready Ceph nodes can instead follow the
 [unencrypted ZFS boot-mirror evaluation](#evaluate-a-zfs-boot-mirror-on-a-ceph-node) below.
 Encrypted root installations are outside this guide's scope.
 
-The separate [experimental encrypted-ZFS-root procedure](WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md)
+The separate [experimental encrypted-ZFS-root procedure](https://github.com/wolfSSL/wolfssl-proxmox-fips/blob/v2.2.1/docs/_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md)
 evaluates a new encrypted host-root mirror with Ceph using temporary provisioning
 media and an authenticated evaluation package delivery. Start there before
 selecting packages; it reuses the shared preparation below and supplies its own
