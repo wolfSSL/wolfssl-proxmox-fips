@@ -461,10 +461,10 @@ allow only these findings for unfinished steps.
 
 For `WARN 11` or `WARN 13`, apply section 1's security-fix check and
 [held-update procedure](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#1-update-the-installed-packages).
-Keep preferences in place and contact wolfSSL for required rebuilds. Review each `WARN 34` service's
-cryptographic scope. For `pve-notify-worker.service`, confirm notification transports and TLS/crypto
-routing with wolfSSL before accepting the node. Resolve or account for other warnings at every
-verification.
+Keep preferences in place and contact wolfSSL for required rebuilds. Outbound notification delivery
+uses the system OpenSSL. Check 34 lists `pve-notify-worker.service` as informational when it is running
+and maps OpenSSL. In v2.2.3 the same unit appears as `WARN 34`. Review the cryptographic scope of
+every other service named by `WARN 34`. Resolve or account for other warnings at every verification.
 
 Resolve all other failures before continuing. Section 10 requires **0 FAIL**.
 
