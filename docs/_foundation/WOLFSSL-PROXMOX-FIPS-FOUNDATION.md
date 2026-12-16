@@ -139,23 +139,34 @@ ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -i ~/.ssh/id_pve
 
 Keep the console available until this login succeeds again after installation and reboot.
 
-Before installing a qualified managed OpenSSH build, check any local
-`sshd_config`, included files and applicable `Match` blocks. Keep an RSA or ECDSA host key
-and a shared classical algorithm in each custom override. Remove custom `HostKeyAgent`,
-`SshdSessionPath`, `SshdAuthPath` and `GSSAPIKeyExchange` settings. Remove
-`gssapi-with-mic` from any required `AuthenticationMethods` list, including under
-`Match`, and verify a usable public-key login for each administrator. If the
-package reports an incompatible configuration, correct it at the console
-before retrying.
+Before installing managed OpenSSH, check `sshd_config` and its included files.
+Keep an RSA or ECDSA host key and a shared classical algorithm in each custom
+override. Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
+`GSSAPIKeyExchange` settings.
+
+For each administrative account affected by a `Match` rule, inspect the
+effective configuration from the node console. Use the administrator's
+login name, client hostname and client IP address for the three placeholders.
+
+```sh
+/usr/sbin/sshd -T -C 'user=<admin>,host=<client-hostname>,addr=<client-ip>' \
+  | grep -E '^(authenticationmethods|pubkeyauthentication|pubkeyacceptedalgorithms) '
+```
+
+Keep an authentication chain that works with the administrator's RSA or ECDSA
+key. Remove `gssapi-with-mic` from required `AuthenticationMethods` chains
+and test a new login for each administrator. If the package reports an
+incompatible configuration, correct it at the console before retrying.
 
 On a qualified node with managed OpenSSH, generate administrative keys with an explicit type, such as
 `ssh-keygen -t ecdsa -b 384` or `ssh-keygen -t rsa -b 3072`. `ssh-keygen -A` creates missing
 RSA and ECDSA host keys. An update keeps existing keys. For a deliberate host or cluster
 key replacement, use [the rotation procedure](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#9-replace-ssh-host-keys-and-roots-key).
 
-Use a fresh connection when checking managed SSH. The packaged client does not reuse control
-sockets. If you use an SSH agent, use a freshly started packaged agent for signatures from
-local keys. A forwarded or third-party agent signs wherever that agent runs.
+Use a fresh connection when checking managed SSH. Adapt scripts that depend on
+connection multiplexing to open separate sessions. If you use an SSH agent, start
+the packaged agent for signatures from local keys. A forwarded or third-party
+agent signs wherever that agent runs.
 Managed SSH uses the RSA and ECDSA paths for key authentication. SSH GSSAPI and direct
 PKCS#11 selection are unavailable in the managed client. Kerberos settings for
 other Proxmox services are configured separately. If either managed
