@@ -165,10 +165,17 @@ From the console, validate and reload the temporary configuration:
 If the service uses a custom configuration file or startup options, use its
 effective arguments when validating the configuration. The package checks the
 effective settings of a systemd `ssh.service` that starts the packaged
-`sshd` directly. If the package cannot inspect a custom execution layout,
-use the console to validate the configuration before retrying. Use a fresh
-connection to each affected account to check access. Use signed resume if a
-qualified transaction is already pending.
+`sshd` directly. Use a fresh connection to each affected account to check
+access. Use signed resume if a qualified transaction is already pending.
+
+If an older daemon cannot dump the configuration or the package cannot inspect
+the service, use the recovery override only from the node console. Validate
+the effective configuration with `sshd -t` and check affected accounts with
+`sshd -T -C` as shown below. Reload the service and test a fresh compatible
+login. Create `/etc/wolfssl-fips/allow-sshd-t-failure` for the recovery attempt.
+This skips the installed SSH policy check. After the managed server starts,
+validate and reload the site configuration, test a fresh login, then remove the
+override file. Keep console access throughout.
 
 After the managed server starts, restore the site rule and check the effective
 connection settings as shown below. Validate and reload the restored

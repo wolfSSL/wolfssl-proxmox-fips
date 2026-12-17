@@ -335,12 +335,16 @@ For general boot and retention administration, see
 An Ed25519 key cannot authenticate under the packaged SSH policy. At the node console,
 authorize an ECDSA or RSA public key as described in
 [Installation, section 2](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
-Test a fresh connection with that key before closing the console. If the server configuration
-was changed, validate it before restarting SSH:
+If you edited the server configuration, validate and reload it from the console.
 
 ```sh
-sshd -t && systemctl restart ssh
+/usr/sbin/sshd -t && /usr/sbin/sshd -G >/dev/null && systemctl reload ssh.service
 ```
+
+Use the effective configuration file and startup options for a customized SSH service.
+Test a fresh connection with the new key and confirm the site's restrictions before closing
+the console. For an upgrade blocked by the installed SSH policy check, follow the
+[console recovery procedure](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
 
 ### 4.2 Provider cannot load
 
