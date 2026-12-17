@@ -142,7 +142,8 @@ Keep the console available until this login succeeds again after installation an
 
 Before installing managed OpenSSH, check `sshd_config` and its included files.
 Keep an existing RSA or ECDSA host private key for a type and curve allowed by
-`HostKeyAlgorithms`. Keep a shared classical algorithm in each custom override.
+`HostKeyAlgorithms`. An RSA key must meet the configured `RequiredRSASize`.
+Keep a shared classical algorithm in each custom override.
 Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 `GSSAPIKeyExchange` settings.
 
