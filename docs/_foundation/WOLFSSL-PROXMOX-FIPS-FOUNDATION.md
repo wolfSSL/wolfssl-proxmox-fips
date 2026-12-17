@@ -148,12 +148,29 @@ override. Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 On the node console, run `/usr/sbin/sshd -G >/dev/null` before applying the
 upgrade. Some earlier OpenSSH builds report missing connection context for
 `Match LocalPort`. Managed OpenSSH stops before replacing the SSH server if
-the existing configuration cannot be checked. From the console, back up the
-site rule and prepare a temporary configuration that preserves a compatible
-login and access policy. Confirm that `sshd -t` and `sshd -G` succeed, then test
-a fresh login. Use signed resume if a qualified transaction is already
-pending. After the managed server starts, restore the site rule, check its
-effective connection settings, reload SSH, and test a fresh login again.
+the existing configuration cannot be checked. Package recovery can still
+restart the installed listener, so keep console access available.
+
+If the check fails, back up the site rule and prepare a temporary configuration
+that preserves the site's access restrictions and a compatible login. Keep
+the existing host keys. If you cannot preserve the restrictions on the
+temporary listener, stop the upgrade.
+
+From the console, validate and reload the temporary configuration:
+
+```sh
+/usr/sbin/sshd -t && /usr/sbin/sshd -G >/dev/null && systemctl reload ssh.service
+```
+
+If the service uses a custom configuration file or startup options, use its
+effective arguments when validating the configuration. Use a fresh connection
+to each affected account to check access before retrying. Use signed resume
+if a qualified transaction is already pending.
+
+After the managed server starts, restore the site rule and check the effective
+connection settings as shown below. Validate and reload the restored
+configuration with the same checks. Test fresh logins to the affected accounts
+and confirm the restored restrictions before closing the console.
 
 For each administrative account affected by a `Match` rule, inspect the
 effective configuration from the node console. Supply the administrator's
