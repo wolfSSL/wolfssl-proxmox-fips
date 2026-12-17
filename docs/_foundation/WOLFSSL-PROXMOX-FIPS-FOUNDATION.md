@@ -141,8 +141,9 @@ ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -i ~/.ssh/id_pve
 Keep the console available until this login succeeds again after installation and reboot.
 
 Before installing managed OpenSSH, check `sshd_config` and its included files.
-Keep an RSA or ECDSA host key and a shared classical algorithm in each custom
-override. Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
+Keep an existing RSA or ECDSA host private key for a type and curve allowed by
+`HostKeyAlgorithms`. Keep a shared classical algorithm in each custom override.
+Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 `GSSAPIKeyExchange` settings.
 
 On the node console, run `/usr/sbin/sshd -G >/dev/null` before applying the
@@ -163,10 +164,12 @@ From the console, validate and reload the temporary configuration:
 ```
 
 If the service uses a custom configuration file or startup options, use its
-effective arguments when validating the configuration. The package checks the
-effective settings of a systemd `ssh.service` that starts the packaged
-`sshd` directly. Use a fresh connection to each affected account to check
-access. Use signed resume if a qualified transaction is already pending.
+effective arguments when validating the configuration. For systemd
+`ssh.service`, the package can validate startup arguments and environment
+variables when the service starts the packaged `sshd` directly. Custom
+startup commands or settings that change which files the service sees
+require console validation. Use a fresh connection to each affected account
+to check access. Use signed resume if a qualified transaction is already pending.
 
 If an older daemon cannot dump the configuration or the package cannot inspect
 the service, use the recovery override only from the node console. Validate
