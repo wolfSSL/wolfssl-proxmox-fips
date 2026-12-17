@@ -125,7 +125,7 @@ ESPs; return a configured node to stock by reinstallation.
 
 ## 2. Prepare SSH access
 
-Managed SSH accepts ECDSA and RSA public keys. SSH certificate authentication
+Managed SSH accepts ECDSA and RSA public keys. Use RSA keys of 2048 through 4096 bits. SSH certificate authentication
 requires a separate supported access path. Installing
 OpenSSH restarts the service immediately, before the node reboot. Authorize a suitable key
 for every administrative account and test it in a new connection first.
@@ -142,7 +142,9 @@ Keep the console available until this login succeeds again after installation an
 
 Before installing managed OpenSSH, check `sshd_config` and its included files.
 Keep an existing RSA or ECDSA host private key for a type and curve allowed by
-`HostKeyAlgorithms`. An RSA key must meet the configured `RequiredRSASize`.
+`HostKeyAlgorithms`. An RSA host key must have 2048 through 4096 bits and meet the
+configured `RequiredRSASize`. On a cluster, check the RSA host key advertised by each node
+for Proxmox migration as well as the key that answers administrative connections.
 Keep a shared classical algorithm in each custom override.
 Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 `GSSAPIKeyExchange` settings.
@@ -169,7 +171,8 @@ effective arguments when validating the configuration. For systemd
 `ssh.service`, the package can validate startup arguments and environment
 variables when the service starts the packaged `sshd` directly. Custom
 startup commands or settings that change which files the service sees
-require console validation. Use a fresh connection to each affected account
+require console validation. The packaged socket starts `ssh.service`. Per-connection
+activation and sockets that start a different service also require console validation. Use a fresh connection to each affected account
 to check access. Use signed resume if a qualified transaction is already pending.
 
 If an older daemon cannot dump the configuration or the package cannot inspect
