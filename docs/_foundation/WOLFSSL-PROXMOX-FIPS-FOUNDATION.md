@@ -145,6 +145,16 @@ Keep an RSA or ECDSA host key and a shared classical algorithm in each custom
 override. Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
 `GSSAPIKeyExchange` settings.
 
+On the node console, run `/usr/sbin/sshd -G >/dev/null` before applying the
+upgrade. Some earlier OpenSSH builds report missing connection context for
+`Match LocalPort`. Managed OpenSSH stops before replacing the SSH server if
+the existing configuration cannot be checked. From the console, back up the
+site rule and prepare a temporary configuration that preserves a compatible
+login and access policy. Confirm that `sshd -t` and `sshd -G` succeed, then test
+a fresh login. Use signed resume if a qualified transaction is already
+pending. After the managed server starts, restore the site rule, check its
+effective connection settings, reload SSH, and test a fresh login again.
+
 For each administrative account affected by a `Match` rule, inspect the
 effective configuration from the node console. Supply the administrator's
 login name, client hostname and client IP address, and the node's listener
