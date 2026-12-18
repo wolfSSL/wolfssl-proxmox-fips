@@ -166,6 +166,18 @@ From the console, validate and reload the temporary configuration:
 /usr/sbin/sshd -t && /usr/sbin/sshd -G >/dev/null && systemctl reload ssh.service
 ```
 
+**Important:** With Debian SSH socket activation, a reload can stop the server. If the
+reload fails and `journalctl -u ssh.service -b` reports `Cannot bind any address`,
+keep the console open and restart the service with the validated configuration:
+
+```sh
+systemctl restart ssh.service
+systemctl is-active ssh.socket ssh.service
+```
+
+Require `active` for both units, then test a fresh connection. While `ssh.socket` is
+active, restart the service in place of the later reloads in this section.
+
 If the service uses a custom configuration file or startup options, use its
 effective arguments when validating the configuration. For systemd
 `ssh.service`, the package can validate startup arguments and environment
