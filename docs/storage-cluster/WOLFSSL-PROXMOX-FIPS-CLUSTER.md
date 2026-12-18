@@ -28,8 +28,9 @@ For a new cluster, prepare nodes in this order:
 2. Complete local [ZFS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md) or
    [LUKS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md) configuration where selected. For the
    earlier APT Ceph procedure, complete [Ceph, section 2](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#2-install-and-activate-the-wolfssl-integration).
-   Wait until after section 2 below to initialize Ceph. Prepare each NFS client using
-   [NFS, section 1](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#1-prepare-every-client).
+   Wait until after section 2 below to initialize Ceph. Prepare each NFS client for its
+   profile: [Kerberos NFS, section 1](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#1-prepare-every-client)
+   or, where the release notice lists it, [NFS over TLS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS-TLS.md).
 3. Create the Proxmox cluster, configure corosync and verify every member as below. Only then
    initialize Ceph or place production guests on the cluster.
 
@@ -135,8 +136,10 @@ expected only until [Ceph initialization](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPL
 
 After a join, review `/etc/pve/storage.cfg` and its node restrictions. The joining node must
 meet every assigned backend's prerequisites. Shared definitions do not create or unlock
-local volumes, or provision NFS machine credentials. Verify NFS access before enabling
-storage on the new member.
+local volumes, provision Kerberos NFS machine credentials, or install NFS over TLS packages
+and trust. Prepare the new member as a client of the selected NFS profile before adding it
+to the storage's node list. Then complete that guide's access checks on the new member
+before placing guests on it or migrating guests to it.
 
 ## 3. Check storage before migrating guests
 
@@ -165,7 +168,8 @@ Before migration, restore or replication, check the receiving storage on the **t
 | ZFS | `zfs get encryption,encryptionroot,keystatus <pool/dataset>` must show the intended encrypted root and `available`. An `active` Proxmox storage status alone does not prove the key is loaded. |
 | LUKS | `cryptsetup status <mapper-name>` must show the intended active mapping; `findmnt --mountpoint <mountpoint>` must show that mapping as the filesystem source. |
 | Ceph | Complete the Ceph guide's OSD, secure-client and cluster-health checks. |
-| NFS | Run the [client and mount checks](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#3-verify-access-on-every-assigned-node), requiring `vers=4.2,proto=tcp,sec=krb5p`. Verify filer encryption separately. |
+| Kerberos NFS | Run the [client and mount checks](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#3-verify-access-on-every-assigned-node), requiring `vers=4.2,proto=tcp,sec=krb5p`. Verify filer encryption separately. |
+| NFS over TLS | Run `wolfssl-fips-pve-nfs-tls-verify <storage>` and read known data from the export, as in [NFS over TLS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS-TLS.md#register-and-verify-storage). Verify encryption at rest on the NFS server separately. |
 
 **Warning:** An offline VM or container migration to a closed LUKS directory can write the disk
 onto the unencrypted root filesystem, report success and remove the source. The storage's
