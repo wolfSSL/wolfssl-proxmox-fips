@@ -183,11 +183,10 @@ guest's data. Encryption of the source does not ensure encryption at the destina
 
 ## 4. Replicate and back up encrypted guests
 
-Use [Proxmox storage replication](https://pve.proxmox.com/pve-docs/chapter-pvesr.html) for local
-ZFS storage. LUKS directories do not support `pvesr`; shared NFS does not use it.
-Replication uses the same managed SSH transport as secure migration. The receiving ZFS
-dataset encrypts the data under its own encryption root. Apply section 3's
-unlock check before replication and check the received volume:
+Use [Proxmox storage replication](https://pve.proxmox.com/pve-docs/chapter-pvesr.html) only for
+local ZFS storage in this deployment. Replication uses the same managed SSH transport
+as secure migration. The receiving ZFS dataset encrypts the data under its own
+encryption root. Apply section 3's unlock check before replication and check the received volume:
 
 ```sh
 zfs get encryption,encryptionroot,keystatus <target-pool/dataset/guest-volume>

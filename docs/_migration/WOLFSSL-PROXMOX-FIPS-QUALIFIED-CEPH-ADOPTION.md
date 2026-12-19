@@ -280,6 +280,9 @@ wolfSSL OSD restores three-host redundancy. Apply the signed package selection. 
 the two-host placement checks and `ceph mon ok-to-stop <mon-id>` before reboot.
 After reboot, verify the expected kernel, FIPS mode, quorum and
 administrative access. Verify that the second OSD remains masked, down and out.
+Until it is replaced, `wolfssl-fips-pve-verify` reports `FAIL 24` for that OSD and
+no `PASS 25`. Confirm that check 24 names only the retained second OSD and resolve
+any other `FAIL`.
 
 Confirm two-host placement again. Resolve the first disk's recorded
 `/dev/disk/by-id/` link to its current block device. Match its serial or WWN, confirm
@@ -314,9 +317,10 @@ ceph -s
 ```
 
 Verify the new UUIDs, backing devices, CRUSH eligibility and encrypted OSD headers.
-Before advancing to the next host, require both OSDs on every host up and in,
-`HEALTH_OK` and every PG `active+clean`. Verify the original FSID, active RBD
-storage under its original IDs, and guest data.
+Run `wolfssl-fips-pve-verify` and require `PASS 24` for both new OSDs. Before
+advancing to the next host, require both OSDs on every host up and in, `HEALTH_OK`
+and every PG `active+clean`. Verify the original FSID, active RBD storage under its
+original IDs, and guest data.
 [OSD header checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
 
 #### Resume a host with two OSDs
