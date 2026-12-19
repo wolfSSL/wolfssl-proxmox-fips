@@ -341,6 +341,8 @@ If you edited the server configuration, validate and reload it from the console.
 /usr/sbin/sshd -t && /usr/sbin/sshd -G >/dev/null && systemctl reload ssh.service
 ```
 
+If `ssh.socket` is active, restart `ssh.service` in place of the reload, as in
+[Installation, section 2](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
 Use the effective configuration file and startup options for a customized SSH service.
 Test a fresh connection with the new key and confirm the site's restrictions before closing
 the console. For an upgrade blocked by the installed SSH policy check, follow the

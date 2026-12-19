@@ -1208,7 +1208,10 @@ ECDSA and 4096-bit RSA, in order.
 systemctl is-active ssh
 ```
 
-Require a successful configuration check and reload. Confirm that the listener reports `active`.
+Require a successful configuration check and reload. If `ssh.socket` is active, restart
+`ssh.service` in place of the reload, as in
+[Installation, section 2](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
+Confirm that the listener reports `active`.
 
 ### 9.4 Refresh cluster host trust and authorization
 
