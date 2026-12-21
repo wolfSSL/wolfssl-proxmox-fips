@@ -2,7 +2,7 @@
 
 Deployment and maintenance guides for installing the wolfSSL integration from prebuilt APT
 packages on fresh or existing Proxmox VE nodes. The guides cover Ceph distributed storage, local ZFS or
-LUKS storage, Kerberos-protected NFS, clustering, backup, and migration from existing Proxmox VE
+LUKS storage, Kerberos-protected NFS, NFS over TLS, clustering, backup, and migration from existing Proxmox VE
 or VMware environments.
 No source build or local patching is required for the APT deployment.
 
@@ -21,6 +21,7 @@ Choose by where guest disks are stored. The encryption mechanism follows from th
 | Distributed storage shared across nodes | [Ceph Deployment](docs/ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md) | dm-crypt on each OSD, plus Ceph messenger and authentication cryptography |
 | Local disks on a single node | [ZFS Deployment](docs/storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md) or [LUKS Deployment](docs/storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md) | ZFS native encryption or dm-crypt beneath the filesystem |
 | NFS server or filer | [NFS Storage](docs/storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md) | Kerberos privacy in transit; filer encryption at rest |
+| Linux NFS peer requiring TLS | [NFS over TLS Storage](docs/storage-cluster/WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS-TLS.md) | Server-authenticated TLS 1.3 in transit |
 | Several nodes with local storage | ZFS or LUKS Deployment, then [Cluster](docs/storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md) | Per-node storage encryption, plus cluster membership and guest-movement cryptography; replication requires ZFS |
 
 Clustering nodes with local storage is shared-nothing clustering, distinct from Ceph's shared storage.

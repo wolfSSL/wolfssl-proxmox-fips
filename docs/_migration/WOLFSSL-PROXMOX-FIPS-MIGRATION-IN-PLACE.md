@@ -461,10 +461,10 @@ allow only these findings for unfinished steps.
 
 For `WARN 11` or `WARN 13`, apply section 1's security-fix check and
 [held-update procedure](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#1-update-the-installed-packages).
-Keep preferences in place and contact wolfSSL for required rebuilds. Review each `WARN 34` service's
-cryptographic scope. For `pve-notify-worker.service`, confirm notification transports and TLS/crypto
-routing with wolfSSL before accepting the node. Resolve or account for other warnings at every
-verification.
+Keep preferences in place and contact wolfSSL for required rebuilds. Outbound notification delivery
+uses the system OpenSSL. Check 34 lists `pve-notify-worker.service` as informational when it is running
+and maps OpenSSL. In v2.2.3 the same unit appears as `WARN 34`. Review the cryptographic scope of
+every other service named by `WARN 34`. Resolve or account for other warnings at every verification.
 
 Resolve all other failures before continuing. Section 10 requires **0 FAIL**.
 
@@ -1154,16 +1154,18 @@ rm -r <staging>
 
 ## 9. Replace SSH host keys and root's key
 
-Rotate one node at a time. Keep console access or an open session and retain old keys until fresh
-access passes. Compare root public-key digests across cluster nodes.
+Rotate one node at a time with console access. Keep the old keys and their authorization
+until fresh access works in both directions. The following procedure can also be used to rotate
+existing host and cluster keys on nodes with the qualified managed OpenSSH package. Compare
+root public-key digests across cluster nodes.
 
 ```sh
 cut -d' ' -f2 /root/.ssh/id_rsa.pub | sha256sum
 ```
 
 Require distinct root keys; shared clone keys need review before replacing entries in the
-cluster-wide authorized-key file. The following sequence expects existing root RSA and host
-RSA/ECDSA key files. New connections can fail between moving the old keys and reloading SSH.
+cluster-wide authorized-key file. Run this procedure after installing the applicable wolfSSL
+packages. The sequence expects existing root RSA and host RSA/ECDSA key files. New connections can fail between moving the old keys and reloading SSH.
 
 ### 9.1 Retain the old keys
 
@@ -1184,13 +1186,16 @@ Require the move to succeed before generating replacements.
 
 ### 9.2 Generate and inspect the replacements
 
+The managed `ssh-keygen` selects the provider itself. The command prefixes also select
+the provider for nodes using the earlier APT packages.
+
 ```sh
-export OPENSSL_CONF=/etc/wolfprovider/openssl.cnf
-ssh-keygen -q -t rsa -b 3072 -N '' -f /etc/ssh/ssh_host_rsa_key
-ssh-keygen -q -t ecdsa -b 256 -N '' -f /etc/ssh/ssh_host_ecdsa_key
-ssh-keygen -q -t rsa -b 4096 -N '' -f /root/.ssh/id_rsa
-unset OPENSSL_CONF
-ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub; ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub; ssh-keygen -lf /root/.ssh/id_rsa.pub
+OPENSSL_CONF=/etc/wolfprovider/openssl.cnf ssh-keygen -q -t rsa -b 3072 -N '' -f /etc/ssh/ssh_host_rsa_key
+OPENSSL_CONF=/etc/wolfprovider/openssl.cnf ssh-keygen -q -t ecdsa -b 256 -N '' -f /etc/ssh/ssh_host_ecdsa_key
+OPENSSL_CONF=/etc/wolfprovider/openssl.cnf ssh-keygen -q -t rsa -b 4096 -N '' -f /root/.ssh/id_rsa
+ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
+ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
+ssh-keygen -lf /root/.ssh/id_rsa.pub
 ```
 
 Require all three generation commands to succeed. Verify fingerprints for 3072-bit RSA, 256-bit
@@ -1199,26 +1204,28 @@ ECDSA and 4096-bit RSA, in order.
 ### 9.3 Serve the new host keys
 
 ```sh
-systemctl reload ssh
+/usr/sbin/sshd -t && systemctl reload ssh
 systemctl is-active ssh
 ```
 
-Require a successful reload and `active` before continuing.
+Require a successful configuration check and reload. If `ssh.socket` is active, restart
+`ssh.service` in place of the reload, as in
+[Installation, section 2](../_foundation/WOLFSSL-PROXMOX-FIPS-FOUNDATION.md#2-prepare-ssh-access).
+Confirm that the listener reports `active`.
 
-### 9.4 Update root authorization
+### 9.4 Refresh cluster host trust and authorization
 
-Remove the old root public key and merge the new one, then check both counts:
+On the rotated node, update the cluster's cached RSA host key and merge its new root public key.
 
 ```sh
-grep -vF "$(cut -d' ' -f2 /root/ssh-keys-old/id_rsa.pub)" /etc/pve/priv/authorized_keys > /root/authorized_keys.new; [ $? -le 1 ] && cat /root/authorized_keys.new > /etc/pve/priv/authorized_keys
 pvecm updatecerts
+ssh-keygen -lf /etc/pve/local/ssh_known_hosts
 grep -cF "$(cut -d' ' -f2 /root/.ssh/id_rsa.pub)" /etc/pve/priv/authorized_keys
-grep -cF "$(cut -d' ' -f2 /root/ssh-keys-old/id_rsa.pub)" /etc/pve/priv/authorized_keys
 ```
 
-Require a successful file update and `pvecm updatecerts`, including `(re)generate node files`
-and `merge authorized SSH keys`, followed by counts `1` for the new key and `0` for the old
-key. The last count command exits 1 when no old-key entry remains; that is expected.
+Require the cached RSA fingerprint to match the new console fingerprint from section 9.2.
+Check that every peer sees the same cached fingerprint at `/etc/pve/nodes/<node>/ssh_known_hosts`.
+Require a count of `1` for the new root key. Keep the old authorization through section 9.5.
 
 ### 9.5 Verify fresh access
 
@@ -1236,21 +1243,26 @@ peer back to this node. Replace `<peer>` with the destination node's hostname an
 with its address for each direction:
 
 ```sh
-/usr/bin/ssh -e none -o BatchMode=yes -o HostKeyAlias=<peer> -o UserKnownHostsFile=/etc/pve/nodes/<peer>/ssh_known_hosts -o GlobalKnownHostsFile=none root@<peer-ip> 'echo REMOTE_OK $(hostname)' < /dev/null
+/usr/bin/ssh -e none -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i /root/.ssh/id_rsa -o HostKeyAlias=<peer> -o UserKnownHostsFile=/etc/pve/nodes/<peer>/ssh_known_hosts -o GlobalKnownHostsFile=none root@<peer-ip> 'echo REMOTE_OK $(hostname)' < /dev/null
 ```
 
 Require `REMOTE_OK <peer>` in every direction before cleanup or processing another node.
 If a check in sections 9.2–9.5 fails, keep the recovery copies. To restore the old keys,
-move the six saved files back to their original paths, reload SSH with the command in 9.3,
-then run the `pvecm updatecerts` command in 9.4 to restore root authorization.
+put the old files back at their original paths, check and reload SSH as in section 9.3,
+then run `pvecm updatecerts` to restore their cluster host trust and root authorization.
+Repeat the access checks with the old host fingerprints. Remove the abandoned replacement
+root public key from `/etc/pve/priv/authorized_keys` after confirming recovery.
 
 ### 9.6 Remove the old keys
 
-Only after all generation, authorization and access checks pass:
+After the access checks pass, remove the old root public-key entry from
+`/etc/pve/priv/authorized_keys`. Match the public-key field to
+`/root/ssh-keys-old/id_rsa.pub` and leave other accounts and nodes' entries in place.
+Check access in both directions again, then remove the saved old keys.
 
 ```sh
 shred -u /root/ssh-keys-old/ssh_host_rsa_key /root/ssh-keys-old/ssh_host_ecdsa_key /root/ssh-keys-old/id_rsa
-rm /root/ssh-keys-old/ssh_host_rsa_key.pub /root/ssh-keys-old/ssh_host_ecdsa_key.pub /root/ssh-keys-old/id_rsa.pub /root/authorized_keys.new
+rm /root/ssh-keys-old/ssh_host_rsa_key.pub /root/ssh-keys-old/ssh_host_ecdsa_key.pub /root/ssh-keys-old/id_rsa.pub
 rmdir /root/ssh-keys-old
 ```
 

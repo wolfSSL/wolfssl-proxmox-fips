@@ -190,8 +190,9 @@ Boot the replacement mirror, select the approved encrypted-root entry and unlock
 Run [section 10's host checks](../_foundation/WOLFSSL-PROXMOX-FIPS-ENCRYPTED-ZFS-ROOT.md#10-accept-the-actual-target-root-before-ceph-configuration).
 Require all seven encrypted-root checks, both managed ESPs and Secure Boot. Resolve every verifier
 failure. If the host has no standalone LUKS data volume, confirm that warning matches the inventory.
-Outbound notification TLS is outside this evaluation. Review any `pve-notify-worker.service`
-warning against that scope. Skip section 10.1 on this existing cluster.
+Outbound notification delivery uses the system OpenSSL. Check 34 lists `pve-notify-worker.service`
+as informational when it is running and maps OpenSSL. In v2.2.3 the same unit appears as `WARN 34`.
+Review every other service named by `WARN 34`. Skip section 10.1 on this existing cluster.
 
 Repeat section 1's identity and cluster checks. Require the original node ID, Ceph FSID, OSD IDs
 and UUIDs, and passing OSD crypto checks (AES-CBC-ESSIV-SHA256 data and keyslot ciphers,

@@ -28,8 +28,9 @@ For a new cluster, prepare nodes in this order:
 2. Complete local [ZFS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-ZFS.md) or
    [LUKS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-LUKS.md) configuration where selected. For the
    earlier APT Ceph procedure, complete [Ceph, section 2](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#2-install-and-activate-the-wolfssl-integration).
-   Wait until after section 2 below to initialize Ceph. Prepare each NFS client using
-   [NFS, section 1](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#1-prepare-every-client).
+   Wait until after section 2 below to initialize Ceph. Prepare each NFS client for its
+   profile: [Kerberos NFS, section 1](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#1-prepare-every-client)
+   or, where the release notice lists it, [NFS over TLS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS-TLS.md).
 3. Create the Proxmox cluster, configure corosync and verify every member as below. Only then
    initialize Ceph or place production guests on the cluster.
 
@@ -135,8 +136,10 @@ expected only until [Ceph initialization](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPL
 
 After a join, review `/etc/pve/storage.cfg` and its node restrictions. The joining node must
 meet every assigned backend's prerequisites. Shared definitions do not create or unlock
-local volumes, or provision NFS machine credentials. Verify NFS access before enabling
-storage on the new member.
+local volumes, provision Kerberos NFS machine credentials, or install NFS over TLS packages
+and trust. Prepare the new member as a client of the selected NFS profile before adding it
+to the storage's node list. Then complete that guide's access checks on the new member
+before placing guests on it or migrating guests to it.
 
 ## 3. Check storage before migrating guests
 
@@ -148,9 +151,11 @@ migration: secure
 ```
 
 Secure migration transports memory and local disks over SSH. Foundation provides the compatible
-SSH implementation and keys. The receiving node's SSH server uses wolfCrypt; the sending
-node's `ssh` client uses OpenSSL's default provider, outside wolfCrypt. Do not select `insecure`,
-which can send guest memory unencrypted.
+SSH implementation and keys. Both endpoints apply the managed policy when both nodes
+have the qualified managed OpenSSH package. The earlier APT package set routes the
+receiving server. Check SSH access in both directions after joining, updating or rotating
+keys. A stock endpoint uses its own SSH implementation during a rolling conversion.
+Keep `secure` selected to encrypt guest memory over the migration connection.
 Use Proxmox's [migration procedure](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_guest_migration)
 for the workload, including `--with-local-disks` when live-migrating a VM with local disks.
 Containers use restart migration. Check every guest volume, including EFI and TPM-state storage,
@@ -163,7 +168,8 @@ Before migration, restore or replication, check the receiving storage on the **t
 | ZFS | `zfs get encryption,encryptionroot,keystatus <pool/dataset>` must show the intended encrypted root and `available`. An `active` Proxmox storage status alone does not prove the key is loaded. |
 | LUKS | `cryptsetup status <mapper-name>` must show the intended active mapping; `findmnt --mountpoint <mountpoint>` must show that mapping as the filesystem source. |
 | Ceph | Complete the Ceph guide's OSD, secure-client and cluster-health checks. |
-| NFS | Run the [client and mount checks](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#3-verify-access-on-every-assigned-node), requiring `vers=4.2,proto=tcp,sec=krb5p`. Verify filer encryption separately. |
+| Kerberos NFS | Run the [client and mount checks](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS.md#3-verify-access-on-every-assigned-node), requiring `vers=4.2,proto=tcp,sec=krb5p`. Verify filer encryption separately. |
+| NFS over TLS | Run `wolfssl-fips-pve-nfs-tls-verify <storage>` and read known data from the export, as in [NFS over TLS](WOLFSSL-PROXMOX-FIPS-DEPLOYMENT-NFS-TLS.md#register-and-verify-storage). Verify encryption at rest on the NFS server separately. |
 
 **Warning:** An offline VM or container migration to a closed LUKS directory can write the disk
 onto the unencrypted root filesystem, report success and remove the source. The storage's
@@ -177,12 +183,10 @@ guest's data. Encryption of the source does not ensure encryption at the destina
 
 ## 4. Replicate and back up encrypted guests
 
-Use [Proxmox storage replication](https://pve.proxmox.com/pve-docs/chapter-pvesr.html) for local
-ZFS storage. LUKS directories do not support `pvesr`; shared NFS does not use it.
-Replication uses SSH with the same
-server and client providers as migration; the receiving ZFS dataset encrypts the data under
-its own encryption root. Apply section 3's
-unlock check before replication and check the received volume:
+Use [Proxmox storage replication](https://pve.proxmox.com/pve-docs/chapter-pvesr.html) only for
+local ZFS storage in this deployment. Replication uses the same managed SSH transport
+as secure migration. The receiving ZFS dataset encrypts the data under its own
+encryption root. Apply section 3's unlock check before replication and check the received volume:
 
 ```sh
 zfs get encryption,encryptionroot,keystatus <target-pool/dataset/guest-volume>

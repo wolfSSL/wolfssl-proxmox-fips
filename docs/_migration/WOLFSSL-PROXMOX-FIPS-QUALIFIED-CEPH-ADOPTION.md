@@ -162,8 +162,9 @@ pveceph osd create <osd-device> --encrypted 1
 ceph -s
 ```
 
-Require the OSD up and in and all PGs `active+clean` with `HEALTH_OK`. Repeat the guest
-data checks before converting another node.
+Require the OSD up and in and all PGs `active+clean` with `HEALTH_OK`. Run
+`wolfssl-fips-pve-verify` and require `PASS 24` for the new OSD and no other `FAIL` or
+`WARN` for check 24. Repeat the guest data checks before converting another node.
 
 If interrupted after OSD removal, preserve the two remaining replicas and keep the
 node out of further storage rotation. Use the installer recovery procedure for a
@@ -280,6 +281,9 @@ wolfSSL OSD restores three-host redundancy. Apply the signed package selection. 
 the two-host placement checks and `ceph mon ok-to-stop <mon-id>` before reboot.
 After reboot, verify the expected kernel, FIPS mode, quorum and
 administrative access. Verify that the second OSD remains masked, down and out.
+Until it is replaced, `wolfssl-fips-pve-verify` reports `FAIL 24` for that OSD and
+no `PASS 25`. Accept only that finding for the recorded second OSD and resolve any
+other `FAIL`.
 
 Confirm two-host placement again. Resolve the first disk's recorded
 `/dev/disk/by-id/` link to its current block device. Match its serial or WWN, confirm
@@ -314,9 +318,10 @@ ceph -s
 ```
 
 Verify the new UUIDs, backing devices, CRUSH eligibility and encrypted OSD headers.
-Before advancing to the next host, require both OSDs on every host up and in,
-`HEALTH_OK` and every PG `active+clean`. Verify the original FSID, active RBD
-storage under its original IDs, and guest data.
+Run `wolfssl-fips-pve-verify` and require `PASS 24` for both new OSDs and no other
+`FAIL` or `WARN` for check 24. Before advancing to the next host, require both OSDs on
+every host up and in, `HEALTH_OK` and every PG `active+clean`. Verify the original FSID, active RBD storage under its
+original IDs, and guest data.
 [OSD header checks](../ceph/WOLFSSL-PROXMOX-FIPS-CEPH-DEPLOYMENT.md#3-create-the-cluster-and-encrypted-osds)
 
 #### Resume a host with two OSDs
@@ -352,7 +357,8 @@ one active OSD on the target. With the original second OSD still masked, match i
 recorded identity and require `ceph osd safe-to-destroy` to succeed before replacing
 the second device. If the second stock OSD has already been purged, confirm its
 device is empty and remove the original masks before creating the replacement.
-If both new OSDs exist, check the headers and full placement before resuming rotation.
+If both new OSDs exist, check the headers, the verifier result above and full placement
+before resuming rotation.
 
 ## Require secure connections and verify guest access
 
@@ -371,8 +377,8 @@ is refused after committing the rotation.
 
 Verify the guests can read and write their data. Confirm the intended storage IDs,
 configuration and workloads, and restore a backup into a test guest. Run
-`wolfssl-fips-pve-verify --ceph-cluster` on every node and resolve findings for your
-deployment. Check that any local storage still available for plaintext content has
+`wolfssl-fips-pve-verify --ceph-cluster` on every node. Require no `FAIL` and `PASS 24`
+for every OSD, and resolve any warnings for your deployment. Check that any local storage still available for plaintext content has
 the intended content settings. Follow the same signed release path for subsequent
 package updates and restore quorum and full redundancy after each reboot.
 [Qualified release maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)

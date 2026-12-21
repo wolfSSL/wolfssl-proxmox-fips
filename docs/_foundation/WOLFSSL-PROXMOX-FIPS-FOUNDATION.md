@@ -74,11 +74,13 @@ If Foundation was completed with Ready but licensed v5 is required, follow
 before continuing to storage or cluster configuration. This is a repository replacement and
 full upgrade; uninstalling Ready first is unnecessary.
 
-The integration configures web and API TLS, SSH, corosync, the Ceph daemons, QEMU, the Proxmox
-Backup Server clients, the kernel random-number path and the selected storage to use wolfCrypt.
-Other OpenSSL programs use OpenSSL's default provider, outside wolfCrypt, without error.
-These include `pvedaemon` (login tickets), the SSH client used by migration and replication,
-APT and administrator shells; `wolfssl-fips-pve-verify` lists those running. Guest operating
+The integration routes web and API TLS, managed SSH, corosync, the Ceph daemons, QEMU,
+the Proxmox Backup Server clients, the kernel random-number path and the selected storage
+through wolfCrypt. When the qualified release notice includes managed OpenSSH, both the
+client used for secure migration and replication and the receiving server use the managed
+policy. On the earlier APT package set, the provider applies to the receiving server. An
+administrator's workstation supplies its own SSH implementation. Debian's default OpenSSL provider remains active for programs such as
+`pvedaemon` (login tickets), APT and administrator shells. Guest operating
 systems are unchanged. Virtual TPM cryptography remains outside the wolfCrypt validated
 boundary.
 Repository signature verification also has exceptions: licensed APT and `pveam` on both
@@ -123,7 +125,8 @@ ESPs; return a configured node to stock by reinstallation.
 
 ## 2. Prepare SSH access
 
-The packaged SSH configuration accepts ECDSA and RSA keys rather than Ed25519. Installing
+Managed SSH accepts ECDSA and RSA public keys. Use RSA keys of 2048 through 4096 bits. SSH certificate authentication
+requires a separate supported access path. Installing
 OpenSSH restarts the service immediately, before the node reboot. Authorize a suitable key
 for every administrative account and test it in a new connection first.
 
@@ -136,6 +139,96 @@ ssh -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -i ~/.ssh/id_pve
 ```
 
 Keep the console available until this login succeeds again after installation and reboot.
+
+Before installing managed OpenSSH, check `sshd_config` and its included files.
+Keep an existing RSA or ECDSA host private key for a type and curve allowed by
+`HostKeyAlgorithms`. An RSA host key must have 2048 through 4096 bits and meet the
+configured `RequiredRSASize`. On a cluster, check the RSA host key advertised by each node
+for Proxmox migration as well as the key that answers administrative connections.
+Keep a shared classical algorithm in each custom override.
+Remove custom `HostKeyAgent`, `SshdSessionPath`, `SshdAuthPath` and
+`GSSAPIKeyExchange` settings.
+
+On the node console, run `/usr/sbin/sshd -G >/dev/null` before applying the
+upgrade. Some earlier OpenSSH builds report missing connection context for
+`Match LocalPort`. Managed OpenSSH stops before replacing the SSH server if
+the existing configuration cannot be checked. Package recovery can still
+restart the installed listener, so keep console access available.
+
+If the check fails, back up the site rule and prepare a temporary configuration
+that preserves the site's access restrictions and a compatible login. Keep
+the existing host keys. If you cannot preserve the restrictions on the
+temporary listener, stop the upgrade.
+
+From the console, validate and reload the temporary configuration:
+
+```sh
+/usr/sbin/sshd -t && /usr/sbin/sshd -G >/dev/null && systemctl reload ssh.service
+```
+
+**Important:** With Debian SSH socket activation, a reload can stop the server. If the
+reload fails and `journalctl -u ssh.service -b` reports `Cannot bind any address`,
+keep the console open and restart the service with the validated configuration:
+
+```sh
+systemctl restart ssh.service
+systemctl is-active ssh.socket ssh.service
+```
+
+Require `active` for both units, then test a fresh connection. While `ssh.socket` is
+active, restart the service in place of the later reloads in this section.
+
+If the service uses a custom configuration file or startup options, use its
+effective arguments when validating the configuration. For systemd
+`ssh.service`, the package can validate startup arguments and environment
+variables when the service starts the packaged `sshd` directly. Custom
+startup commands or settings that change which files the service sees
+require console validation. The packaged socket starts `ssh.service`. Per-connection
+activation and sockets that start a different service also require console validation. Use a fresh connection to each affected account
+to check access. Use signed resume if a qualified transaction is already pending.
+
+If an older daemon cannot dump the configuration or the package cannot inspect
+the service, use the recovery override only from the node console. Validate
+the effective configuration with `sshd -t` and check affected accounts with
+`sshd -T -C` as shown below. Reload the service and test a fresh compatible
+login. Create `/etc/wolfssl-fips/allow-sshd-t-failure` for the recovery attempt.
+This skips the installed SSH policy check. After the managed server starts,
+validate and reload the site configuration, test a fresh login, then remove the
+override file. Keep console access throughout.
+
+After the managed server starts, restore the site rule and check the effective
+connection settings as shown below. Validate and reload the restored
+configuration with the same checks. Test fresh logins to the affected accounts
+and confirm the restored restrictions before closing the console.
+
+For each administrative account affected by a `Match` rule, inspect the
+effective configuration from the node console. Supply the administrator's
+login name, client hostname and client IP address, and the node's listener
+address and port for that connection.
+
+```sh
+/usr/sbin/sshd -T -C 'user=<admin>,host=<client-hostname>,addr=<client-ip>,laddr=<node-ip>,lport=<port>' \
+  | grep -E '^(authenticationmethods|pubkeyauthentication|pubkeyacceptedalgorithms) '
+```
+
+Keep an authentication chain that works with the administrator's RSA or ECDSA
+key. Remove `gssapi-with-mic` from required `AuthenticationMethods` chains
+and test a new login for each administrator. If the package reports an
+incompatible configuration, correct it at the console before retrying.
+
+On a qualified node with managed OpenSSH, generate administrative keys with an explicit type, such as
+`ssh-keygen -t ecdsa -b 384` or `ssh-keygen -t rsa -b 3072`. `ssh-keygen -A` creates missing
+RSA and ECDSA host keys. An update keeps existing keys. For a deliberate host or cluster
+key replacement, use [the rotation procedure](../_migration/WOLFSSL-PROXMOX-FIPS-MIGRATION-IN-PLACE.md#9-replace-ssh-host-keys-and-roots-key).
+
+Use a fresh connection when checking managed SSH. Adapt scripts that depend on
+connection multiplexing to open separate sessions. If you use an SSH agent, start
+the packaged agent for signatures from local keys. A forwarded or third-party
+agent signs wherever that agent runs.
+Managed SSH uses the RSA and ECDSA paths for key authentication. SSH GSSAPI and direct
+PKCS#11 selection are unavailable in the managed client. Kerberos settings for
+other Proxmox services are configured separately. If either managed
+endpoint reports a provider error, use the console and follow [provider recovery](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#42-provider-cannot-load).
 
 ## 3. Add the repository and preferences
 
