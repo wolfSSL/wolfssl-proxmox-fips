@@ -125,8 +125,9 @@ python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/r
 
 Continue with the checks and reboot after apply or recovery succeeds. The tool validates
 the starting package inventory and selects the signed package repository
-and preferences. APT uses the local release after the transfer media is removed. Keep the
-release directory on the node and keep a verified copy off-node.
+and preferences. The bundle includes the packages needed for supported starting states.
+APT uses the local release without network access after the transfer media is removed.
+Keep the release directory on the node and keep a verified copy off-node.
 
 Use the offline bundle tool to select releases. The Proxmox repository panel displays files
 from the standard APT directories. Check the sources used for actual package operations with
@@ -185,18 +186,21 @@ before updating. Retain the firmware trust configuration needed to boot the rest
 For a backup intended for boot-disk recovery, record each local guest's **Start at boot**
 setting and capture the boot disk with those settings disabled.
 
-If apply stopped before `/var/lib/wolfssl/offline/pending.json` was created, resolve the
-reported error and repeat preflight before retrying apply. If that file exists, stop package writers. Use a local or out-of-band console for
-Ready 5.9.4 recovery. If an interruption leaves the runtime and provider at different
-versions, new SSH and Proxmox HTTPS processes can fail until resume installs the exact
-pair. Keep the authenticated installer and its staged repository accessible.
-Keep the original staged release and journal. Use `<release-directory>` for the directory
-printed when you imported the release whose apply was interrupted. On a bootable node,
-resume from that staged release. For HTTPS, maintain access to its original repository and
-keep the channel's APT credentials available.
+If apply reports that it is waiting for a package finalization lock, let the running
+installer finish. Wait for any other APT or dpkg process to exit before starting recovery.
+If apply failed before creating `/var/lib/wolfssl/offline/pending.json` and before any
+package writes, resolve the error and repeat preflight before retrying apply.
+If package writes may have started and the journal is absent, stop and contact wolfSSL.
+
+If the journal exists, stop other package maintenance and keep the journal and original
+staged release in place. On a bootable node, use the console and resume with
+`<release-directory>` from the original import. For HTTPS, keep access to the original
+repository and its APT credentials. On Ready 5.9.4, an interrupted provider update can
+prevent new SSH and Proxmox HTTPS connections until the matching packages are installed.
 
 ```sh
-python3 '<release-directory>/repo/tools/offline.py' resume
+python3 '<release-directory>/repo/tools/offline.py' resume || exit 1
+test ! -e /var/lib/wolfssl/offline/pending.json || exit 1
 dpkg --audit
 ```
 
@@ -215,9 +219,11 @@ Expired recovery finishes only the exact pending transaction when the client con
 package changes started. If the client reports expiry before any observed package changes,
 retain the pending release, journal and logs and contact wolfSSL for recovery.
 
-Require successful resume and an empty `dpkg --audit` before rebooting into the intended
-kernel. If the recovered release has expired, apply a valid supported successor before
-resuming normal package maintenance. If resume stops, retain the logs and contact wolfSSL.
+Before rebooting into the intended kernel, require successful resume, an absent journal and
+an empty `dpkg --audit`. If the recovered release has expired, apply a valid supported
+successor before resuming normal package maintenance. If resume refuses a same-version
+package action, pending triggers or another unresolved condition, retain the original
+release, journal and logs and contact wolfSSL. Leave the journal and package state intact.
 
 During Ceph rolling maintenance, confirm HA maintenance mode and requested stops from a
 surviving node where applicable. [Repeat the stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop)

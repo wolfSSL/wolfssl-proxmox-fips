@@ -26,6 +26,12 @@ authenticated installer and transport to add the feature to its active
 release or to reinstall the private packages. For an interrupted operation, run the documented `resume` command
 from the installer. It reads the original selection from the pending transaction.
 
+Keep the release-selected `ktls-utils` with the two wolfSSL NFS over TLS packages.
+On a connected release that supports ordinary Debian maintenance, a compatible
+`nfs-common` and its matching `libnfsidmap1` can follow
+[connected APT maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release).
+Use a supported signed successor for changes to the protected NFS over TLS packages.
+
 Boot the selected primary wolfCRNG kernel. Check that
 `wolfssl-fips-pve-nfs-tls` and `libwolfssl-nfs-tls` are configured:
 

@@ -398,6 +398,6 @@ Move any guests off the node being updated. Run
 then follow the selected installer guide to apply and reboot with the existing OSDs
 in place. Verify the expected kernel,
 Corosync and Ceph quorum, the original FSID and OSD UUIDs, `HEALTH_OK`, and all
-PGs `active+clean` before proceeding to the next node. Check the effective APT source with
-`apt-get indextargets --format '$(URI)'` and repeat the RBD guest data checks. The adopted
-node's regular APT and Proxmox refreshes should use the qualified release.
+PGs `active+clean` before proceeding to the next node. Repeat the RBD guest data checks
+and [verify the effective APT sources](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
+on the adopted node.
