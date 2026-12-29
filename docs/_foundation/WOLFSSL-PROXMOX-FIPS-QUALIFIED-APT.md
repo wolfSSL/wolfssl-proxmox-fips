@@ -11,6 +11,8 @@ FIPS Ready is for evaluation. Obtain the licensed v5 installer and repository ac
 wolfSSL. Confirm the applicable module versions, approved services and operating environment
 against the module Security Policy before relying on licensed operation.
 
+For a target release of v2.2.4 or earlier, use the guide supplied with that release.
+
 ## Verify the release notice
 
 For a node enrolled in a qualified release, complete the [update preparation](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-a-qualified-update).
@@ -78,6 +80,17 @@ Before taking guests offline for the package transaction or changing storage, ch
 starting state, boot trust and simulated package transaction. Preflight leaves installed
 packages and the active release in place.
 
+**Warning.** Schedule an uninterrupted maintenance window for package installation and
+updates. Pause scheduled package jobs and finish all other APT and dpkg work before apply.
+An interruption can leave package changes pending and block further APT writes. Signed
+resume may be unable to finish the operation. If it refuses, save the diagnostic, leave the
+package state, journal and logs intact, and contact wolfSSL support.
+
+For first enrollment of a stock node, keep its installed Debian updates in place and run
+preflight against that inventory. The installer keeps compatible Debian packages when the
+signed operation can use them. If preflight refuses a version or proposes an unexpected
+downgrade, stop and contact wolfSSL with the package name, version and diagnostic.
+
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
     --online --signer '<approved-fingerprint>'
@@ -90,8 +103,7 @@ Repeat preflight after any package or repository access change.
 
 ## Apply the release
 
-Use the node console for apply and reboot. Stop concurrent package writers and wait for
-APT and dpkg to finish.
+Use the node console for apply and reboot. Keep other package jobs paused through apply.
 When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 The installer activates the signed package selection from the release repository.
 
@@ -101,11 +113,11 @@ python3 '<release-directory>/repo/tools/offline.py' apply '<release-directory>/r
 apt-get indextargets --format '$(URI)'
 ```
 
-Continue with the checks and reboot after apply or recovery succeeds. Require the effective
-index URLs to match the release repository. The Proxmox repository panel
-also displays source files from the standard APT directories. Use `apt-get indextargets` to
-check the active view and `apt-cache policy` to check candidates. The release supplies the
-effective package preferences. Earlier sources and pins remain on disk outside the active view.
+Continue with the checks and reboot after apply or recovery succeeds. The signed installer
+uses the wolfSSL HTTPS repository for release packages. After activation, the index URLs for
+routine APT must match the authenticated Debian sources configured by the release. The
+Proxmox repository panel also displays source files from the standard APT directories.
+Earlier sources and pins remain on disk outside the active view.
 
 Use [ordinary APT and Proxmox maintenance](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#maintain-a-qualified-release)
 after activating the release.

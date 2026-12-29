@@ -16,7 +16,8 @@ before installing the first node.
 For a qualified PVE 9.3.1 release with Ceph or encrypted ZFS guest storage on an ext4/LVM
 root, follow the [online APT instructions](WOLFSSL-PROXMOX-FIPS-QUALIFIED-APT.md) or
 [offline bundle instructions](WOLFSSL-PROXMOX-FIPS-OFFLINE.md) supplied with your release
-notice. The following repository and package commands apply to the earlier APT procedure.
+notice. Run the qualified installer's preflight on the node's current package inventory.
+The repository and package commands below apply to the earlier APT procedure.
 
 ## 1. Requirements and repository choice
 

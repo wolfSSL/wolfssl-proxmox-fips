@@ -20,34 +20,48 @@ If `/var/lib/wolfssl/offline/pending.json` exists,
 before running APT commands.
 
 These steps cover qualified PVE 9.3.1 nodes installed on ext4/LVM with the ZFS or Ceph
-profile, including nodes converted through qualified adoption. Check the effective APT
-view and refresh it using the CLI or **Node > Updates > Refresh** in Proxmox. Require the
-refresh task to finish successfully.
+profile, including nodes converted through qualified adoption. For v2.2.4 or earlier,
+use the maintenance instructions supplied with the active release until you apply a
+successor.
+
+Refresh the package indexes with `apt-get update` or **Node > Updates > Refresh** in
+Proxmox. Require a successful refresh and check the effective APT view.
 
 ```sh
-apt-get update
 apt-get indextargets --format '$(URI)'
-apt-cache policy pve-manager
-apt-get --simulate dist-upgrade
 ```
 
-The index URLs must point to the selected release's HTTPS repository or its imported
-local `file:` repository. The Proxmox repository panel can still list earlier source files
-on disk. Keep the managed sources and preferences intact. Review the simulated transaction
-before using `apt-get dist-upgrade` or starting a Proxmox upgrade. Stop on unexpected
-package changes or removals. A fully applied release can have no pending package actions.
+On a connected node, require the index URLs to match the authenticated Debian sources
+configured by the active release. On a disconnected node, require local `file:` URLs from
+the imported release. The Proxmox repository panel can still list earlier source files
+on disk. Keep the managed sources and preferences intact.
+
+On a connected node, use APT to install or update an ordinary Debian package. Replace
+`<package>` with its name. Check its candidate and review the proposed changes before
+running the install.
+
+```sh
+apt-cache policy '<package>'
+apt-get --simulate install '<package>'
+```
+
+Proceed when the candidate comes from the configured Debian sources and the plan preserves
+the protected stack. Stop on a protected package change, unexpected removal or downgrade,
+or a refusal from the package guard. If a package needs a protected change, use a signed
+successor that supports it. Contact wolfSSL if no applicable release is available.
+
+```sh
+apt-get install '<package>'
+```
+
+Use a signed successor to update the selected Proxmox, Ceph and wolfSSL packages or
+dependencies required by the release. For a disconnected node, use the signed offline
+bundle to advance the package set.
 
 If preflight reports that local APT configuration overrides a managed setting, review the
 named setting in `/etc/apt/apt.conf` and `/etc/apt/apt.conf.d/`. Resolve the local override
 while preserving the signed sources, preferences, transaction guard and expiry checks.
 Repeat preflight. Contact wolfSSL if the setting is required by another package or your site.
-
-The active release provides a fixed package selection. Follow wolfSSL release notices for
-security updates, including updated Debian and Proxmox dependencies. Apply a signed
-successor to advance to new selected package versions. If preflight admitted an extra
-package outside the signed selection, it remains installed and outside managed updates and
-qualification. Track its advisories separately. If it requires maintenance, arrange a
-supported plan with wolfSSL before changing packages or dependencies on the node.
 
 ### Prepare a qualified update
 
