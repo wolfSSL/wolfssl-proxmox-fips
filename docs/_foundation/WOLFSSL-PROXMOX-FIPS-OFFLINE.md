@@ -102,6 +102,12 @@ Before taking guests offline for the package transaction or changing storage, ch
 starting state, boot trust and simulated package transaction. Preflight leaves installed
 packages and the active release in place.
 
+**Warning.** Schedule an uninterrupted maintenance window for package installation and
+updates. Pause scheduled package jobs and finish all other APT and dpkg work before apply.
+An interruption can leave package changes pending and block further APT writes. Signed
+resume may be unable to finish the operation. If it refuses, save the diagnostic, leave the
+package state, journal and logs intact, and contact wolfSSL support.
+
 ```sh
 python3 '<release-directory>/repo/tools/offline.py' preflight '<release-directory>/repo' \
     --signer '<approved-fingerprint>'
@@ -114,8 +120,7 @@ Repeat preflight after any package state change.
 
 ## Apply the release
 
-Use the node console for apply and reboot. Stop concurrent package writers and wait for
-APT and dpkg to finish.
+Use the node console for apply and reboot. Keep other package jobs paused through apply.
 When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 
 ```sh
@@ -209,7 +214,7 @@ recovery. Confirm its digest through the wolfSSL release channel. Follow the
 [archive verification and extraction steps](#acquire-and-verify-the-bundle) through `tar -xf`
 using the recovery installer archive. Transfer it across the air gap for a disconnected
 node. Use the extraction directory as `<installer-directory>` and run the verified client
-from there. It authenticates the original staged release and resumes the pending operation.
+from there. It authenticates the original staged release and attempts to resume the pending operation.
 
 ```sh
 python3 '<installer-directory>/tools/offline.py' resume
@@ -221,9 +226,8 @@ retain the pending release, journal and logs and contact wolfSSL for recovery.
 
 Before rebooting into the intended kernel, require successful resume, an absent journal and
 an empty `dpkg --audit`. If the recovered release has expired, apply a valid supported
-successor before resuming normal package maintenance. If resume refuses a same-version
-package action, pending triggers or another unresolved condition, retain the original
-release, journal and logs and contact wolfSSL. Leave the journal and package state intact.
+successor before resuming normal package maintenance. If resume refuses, retain the
+original release, journal and logs, leave the package state intact and contact wolfSSL support.
 
 During Ceph rolling maintenance, confirm HA maintenance mode and requested stops from a
 surviving node where applicable. [Repeat the stop checks](../storage-cluster/WOLFSSL-PROXMOX-FIPS-CLUSTER.md#check-that-the-node-can-stop)

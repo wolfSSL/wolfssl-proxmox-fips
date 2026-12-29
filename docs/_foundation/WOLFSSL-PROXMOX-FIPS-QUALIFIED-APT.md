@@ -80,6 +80,12 @@ Before taking guests offline for the package transaction or changing storage, ch
 starting state, boot trust and simulated package transaction. Preflight leaves installed
 packages and the active release in place.
 
+**Warning.** Schedule an uninterrupted maintenance window for package installation and
+updates. Pause scheduled package jobs and finish all other APT and dpkg work before apply.
+An interruption can leave package changes pending and block further APT writes. Signed
+resume may be unable to finish the operation. If it refuses, save the diagnostic, leave the
+package state, journal and logs intact, and contact wolfSSL support.
+
 For first enrollment of a stock node, keep its installed Debian updates in place and run
 preflight against that inventory. The installer keeps compatible Debian packages when the
 signed operation can use them. If preflight refuses a version or proposes an unexpected
@@ -97,8 +103,7 @@ Repeat preflight after any package or repository access change.
 
 ## Apply the release
 
-Use the node console for apply and reboot. Stop concurrent package writers and wait for
-APT and dpkg to finish.
+Use the node console for apply and reboot. Keep other package jobs paused through apply.
 When updating an already qualified node, [prepare the node for apply](../_shared/WOLFSSL-PROXMOX-FIPS-NODE-CONFIGURATION.md#prepare-the-node-for-apply).
 The installer activates the signed package selection from the release repository.
 
